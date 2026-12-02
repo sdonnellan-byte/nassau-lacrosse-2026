@@ -892,7 +892,17 @@ function makeSchedule(teams,schedFormatOverride,crossoverOverride){
 
 function mergeGames(fresh,saved){
   const m={};(saved||[]).forEach(g=>{if(g.played)m[g.id]=g;});
-  fresh.forEach(g=>{if(m[g.id]){g.played=true;g.homeScore=m[g.id].homeScore;g.awayScore=m[g.id].awayScore;}});
+  const used=new Set();
+  const byId={};fresh.forEach(g=>{byId[g.id]=g;});
+  fresh.forEach(g=>{if(m[g.id]){g.played=true;g.homeScore=m[g.id].homeScore;g.awayScore=m[g.id].awayScore;used.add(g.id);}});
+  // Played results that did not match exactly: try the reversed fixture, otherwise keep them as-is
+  Object.keys(m).forEach(id=>{
+    if(used.has(id))return;
+    const sg=m[id];
+    const rev=byId[sg.away+'__'+sg.home];
+    if(rev&&!rev.played){rev.played=true;rev.homeScore=sg.awayScore;rev.awayScore=sg.homeScore;return;}
+    if(!rev&&TM[sg.home]&&TM[sg.away])fresh.push(sg);
+  });
   return fresh;
 }
 
@@ -1391,6 +1401,13 @@ function checkSubGame(){
 function findGame(a,b){return state.games.find(g=>(g.home===a&&g.away===b)||(g.home===b&&g.away===a));}
 
 // ── ADMIN SCORE SUBMIT ────────────────────────────────────────────────────
+function _saveGamesCloud(){
+  _invalidateStandingsCache();
+  if(window._fbDB){
+    window._fbDB.ref('ncgl2026/games').set(JSON.parse(JSON.stringify(state.games))).catch(e=>{console.error(e);showToast('CLOUD SAVE FAILED: '+(e&&e.message||e),'tw');saveState();});
+  }else{saveState();}
+}
+function cleanName(v){return String(v||'').replace(/[<>]/g,'').replace(/\s+/g,' ').trim().slice(0,60);}
 function clampScore(v){return Math.min(99,Math.max(0,parseInt(v)||0));}
 
 function adminSubmitScore(){
@@ -1418,7 +1435,7 @@ function adminSubmitScore(){
   g.played=true;
   // Write games directly to Firebase — avoids race condition with full saveState
   if(window._fbDB){
-    window._fbDB.ref('ncgl2026/games').set(state.games)||_invalidateStandingsCache()||_invalidateStandingsCache().catch(()=>saveState());
+    _saveGamesCloud();
   } else {
     saveState();
   }
@@ -1723,7 +1740,7 @@ function saveEdit(){
   g.homeScore=clampScore(document.getElementById('edit-hs').value);
   g.awayScore=clampScore(document.getElementById('edit-as').value);
   g.played=true;
-  if(window._fbDB){window._fbDB.ref('ncgl2026/games').set(state.games)||_invalidateStandingsCache()||_invalidateStandingsCache().catch(()=>saveState());}else{saveState();}
+  if(window._fbDB){_saveGamesCloud();}else{saveState();}
   try{localStorage.setItem(SK,JSON.stringify(state));}catch(e){}
   renderAll();closeEdit();showToast('✓ Score updated');
 }
@@ -1731,7 +1748,7 @@ function deleteResult(){
   if(!editGameId||!confirm('Remove this result?'))return;
   const g=state.games.find(x=>x.id===editGameId);if(!g)return;
   g.played=false;g.homeScore=null;g.awayScore=null;
-  if(window._fbDB){window._fbDB.ref('ncgl2026/games').set(state.games)||_invalidateStandingsCache()||_invalidateStandingsCache().catch(()=>saveState());}else{saveState();}
+  if(window._fbDB){_saveGamesCloud();}else{saveState();}
   try{localStorage.setItem(SK,JSON.stringify(state));}catch(e){}
   renderAll();closeEdit();showToast('Result removed','tw');
 }
@@ -1806,7 +1823,9 @@ function renameTeam(tid){
   const t=TEAMS.find(x=>x.id===tid);if(!t)return;
   const newName=prompt('Rename team:',t.name);
   if(!newName||!newName.trim())return;
-  const trimmed=newName.trim();
+  const trimmed=cleanName(newName);
+  if(!trimmed)return;
+  if(TEAMS.some(x=>x.id!==tid&&x.name.toLowerCase()===trimmed.toLowerCase())){showToast('Another team already has that name','tw');return;}
   if(trimmed===t.name)return;
   t.name=trimmed;
   buildTM();_debouncedConfSave();renderAll();renderConfMgr();
@@ -1822,11 +1841,13 @@ function removeTeam(tid){
   showToast(`${t.name} removed`,'tw');
 }
 function addNewTeam(){
-  const name=document.getElementById('nt-name').value.trim();
+  const name=cleanName(document.getElementById('nt-name').value);
   const cls=document.getElementById('nt-cls').value;
   const conf=parseInt(document.getElementById('nt-conf').value);
   const err=document.getElementById('nt-err');err.style.display='none';
   if(!name){err.textContent='Enter a team name.';err.style.display='block';return;}
+  if(isNaN(conf)){err.textContent='Pick a conference.';err.style.display='block';return;}
+  if(TEAMS.some(x=>x.name.toLowerCase()===name.toLowerCase())){err.textContent='A team with that name already exists.';err.style.display='block';return;}
   const id='T'+Date.now();
   TEAMS.push({id,name,conf,cls});
   buildTM();rebuildSchedule();_debouncedConfSave();renderAll();renderConfMgr();initSelects();
@@ -1901,7 +1922,7 @@ function renameConference(conf){
   const current=state.confNames[conf]||('Conference '+conf);
   const newName=prompt('Enter a name for Conference '+conf+' (e.g. "Conference 3A"). Leave blank to revert to default:',current);
   if(newName===null) return;
-  const trimmed=newName.trim();
+  const trimmed=cleanName(newName);
   if(trimmed===''||trimmed==='Conference '+conf){
     delete state.confNames[conf];
     delete state.confNames[String(conf)];
@@ -2660,7 +2681,20 @@ function applySchedFormat(){
   rebuildSchedule();
   saveState();
   renderAll();
-  showToast('\u2713 Schedule rebuilt with new format!');
+  const warns=[];
+  (state.crossoverRules||[]).forEach((r,i)=>{
+    const na=TEAMS.filter(t=>t.conf==r.confA&&!t._ph).length,nb=TEAMS.filter(t=>t.conf==r.confB&&!t._ph).length;
+    if(r.confA==r.confB)warns.push('Rule '+(i+1)+' uses the same conference twice');
+    let total=0;
+    (r.matchups||[]).forEach(mu=>{
+      const sa=parseInt(mu.seedA);
+      if(!sa||sa<1||sa>na)warns.push('Rule '+(i+1)+': seed #'+(mu.seedA||'?')+' does not exist in the first conference');
+      String(mu.seedsB||'').split(',').forEach(x=>{x=x.trim();if(!x)return;const n=parseInt(x);if(isNaN(n)||n<1||n>nb)warns.push('Rule '+(i+1)+': seed "'+x+'" does not exist in the second conference');total++;});
+    });
+    if(total>5)warns.push('Rule '+(i+1)+' lists '+total+' games - only the first 5 are used');
+  });
+  if(warns.length)showToast('Rebuilt, but check: '+warns.slice(0,3).join('; '),'tw');
+  else showToast('\u2713 Schedule rebuilt with new format!');
 }
 
 function renderSchedPlayoffs(){
