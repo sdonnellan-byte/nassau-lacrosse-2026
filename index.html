@@ -797,7 +797,7 @@ function migrateTeams(teams){
   return applyClassCorrections(migrated);
 }
 
-function buildTeamList(savedRaw){
+function buildTeamList(savedRaw,confList){
   const saved=migrateTeams((savedRaw||[]).map(t=>({...t,id:ID_MIGRATION[t.id]||t.id})));
   const sm={};saved.forEach(t=>{sm[t.id]=t;});
   const defIds=new Set(DEFAULT_TEAMS.map(t=>t.id));
@@ -805,7 +805,12 @@ function buildTeamList(savedRaw){
   const base=JSON.parse(JSON.stringify(DEFAULT_TEAMS))
     .filter(t=>!hasSaved||sm[t.id])
     .map(t=>sm[t.id]?{...t,conf:sm[t.id].conf,cls:sm[t.id].cls,name:sm[t.id].name}:t);
-  return [...base,...saved.filter(t=>!defIds.has(t.id))];
+  const out=[...base,...saved.filter(t=>!defIds.has(t.id))];
+  (confList||[]).forEach(c=>{
+    c=parseInt(c);
+    if(c&&!out.some(t=>t.conf===c))out.push({id:'_PH_C'+c,name:'[Placeholder — assign teams to Conf '+c+']',conf:c,cls:'A',_ph:true});
+  });
+  return out;
 }
 let TEAMS=[];
 let TM={};
@@ -912,11 +917,11 @@ function loadState(){
     const s=localStorage.getItem(SK);
     if(s){
       const parsed=JSON.parse(s);
-      TEAMS=buildTeamList(parsed.teams);
+      TEAMS=buildTeamList(parsed.teams,parsed.confList);
       buildTM();
       _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};
       const migratedGames=migrateGameIds(parsed.games||[]);
-      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,standingsOverrides:parsed.standingsOverrides};
+      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,standingsOverrides:parsed.standingsOverrides};
     }
   }catch(e){console.warn('v7 load:',e);}
 
@@ -954,6 +959,7 @@ function loadState(){
 var _lastArchiveHash='';
 function saveState(){
   state.teams=TEAMS;
+  state.confList=[...new Set(TEAMS.map(t=>t.conf))].sort((a,b)=>a-b);
   // Ensure these fields are always on state before saving
   if(state.playinDate===undefined) state.playinDate='';
   if(state.playinVenue===undefined) state.playinVenue='';
@@ -976,6 +982,7 @@ function saveState(){
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
       preseasonSeeds:state.preseasonSeeds||{},
+      confList:[...new Set(TEAMS.map(t=>t.conf))].sort((a,b)=>a-b),
       standingsOverrides:state.standingsOverrides||{},
       brackets:state.brackets||{},
       messages:state.messages||[],
@@ -4681,7 +4688,7 @@ if(isFirebaseConfigured){
       if(data){
         // Always use DEFAULT_TEAMS as source of truth for team definitions
         // Apply class corrections to any stale data coming from Firebase
-        TEAMS = buildTeamList(data.teams||[]);
+        TEAMS = buildTeamList(data.teams||[],data.confList);
         buildTM();
         _schedFormat=data.schedFormat||{};_crossoverRules=data.crossoverRules||[];_preseasonSeeds=data.preseasonSeeds||{};
         state.games = mergeGames(makeSchedule(), migrateGameIds(data.games||[]));
