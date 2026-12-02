@@ -971,7 +971,7 @@ function saveState(){
   }catch(e){console.error(e);}
   // 2. Save to Firebase so ALL visitors see updates instantly
   if(window._fbDB){
-    window._fbDB.ref('ncgl2026').set({
+    let _payload={
       games:state.games,
       teams:TEAMS.filter(t=>!t._ph),
       pending:state.pending||[],
@@ -988,7 +988,17 @@ function saveState(){
       messages:state.messages||[],
       playinDate:state.playinDate||'',
       playinVenue:state.playinVenue||''
-    }).catch(e=>console.error('Firebase save error:',e));
+    };
+    try{_payload=JSON.parse(JSON.stringify(_payload));}catch(e){console.error('payload',e);}
+    window._fbDB.ref('ncgl2026').set(_payload).then(()=>{
+      const st=document.getElementById('conf-save-status');
+      if(st){st.textContent='✓ Saved to cloud';st.style.display='inline';}
+    }).catch(e=>{
+      console.error('Firebase save error:',e);
+      showToast('CLOUD SAVE FAILED: '+(e&&e.message?e.message:e),'tw');
+      const st=document.getElementById('conf-save-status');
+      if(st){st.textContent='❌ NOT saved to cloud: '+(e&&e.message?e.message:e);st.style.display='inline';st.style.color='var(--red,#f66)';}
+    });
     // Write archives separately only when they changed
     const arcHash=JSON.stringify((state.archives||[]).map(a=>a.year+':'+a.archivedAt));
     if(arcHash!==_lastArchiveHash){
