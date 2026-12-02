@@ -797,6 +797,16 @@ function migrateTeams(teams){
   return applyClassCorrections(migrated);
 }
 
+function buildTeamList(savedRaw){
+  const saved=migrateTeams((savedRaw||[]).map(t=>({...t,id:ID_MIGRATION[t.id]||t.id})));
+  const sm={};saved.forEach(t=>{sm[t.id]=t;});
+  const defIds=new Set(DEFAULT_TEAMS.map(t=>t.id));
+  const hasSaved=saved.filter(t=>!t._ph).length>=20;
+  const base=JSON.parse(JSON.stringify(DEFAULT_TEAMS))
+    .filter(t=>!hasSaved||sm[t.id])
+    .map(t=>sm[t.id]?{...t,conf:sm[t.id].conf,cls:sm[t.id].cls,name:sm[t.id].name}:t);
+  return [...base,...saved.filter(t=>!defIds.has(t.id))];
+}
 let TEAMS=[];
 let TM={};
 function buildTM(){TM={};TEAMS.forEach(t=>TM[t.id]=t);}
@@ -902,12 +912,11 @@ function loadState(){
     const s=localStorage.getItem(SK);
     if(s){
       const parsed=JSON.parse(s);
-      const defaultIds=new Set(DEFAULT_TEAMS.map(t=>t.id));
-      const customTeams=applyClassCorrections((parsed.teams||[]).filter(t=>!defaultIds.has(t.id)&&!defaultIds.has(ID_MIGRATION[t.id])));
-      TEAMS=[...JSON.parse(JSON.stringify(DEFAULT_TEAMS)),...customTeams];
+      TEAMS=buildTeamList(parsed.teams);
       buildTM();
+      _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};
       const migratedGames=migrateGameIds(parsed.games||[]);
-      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||''};
+      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,standingsOverrides:parsed.standingsOverrides};
     }
   }catch(e){console.warn('v7 load:',e);}
 
@@ -4672,11 +4681,9 @@ if(isFirebaseConfigured){
       if(data){
         // Always use DEFAULT_TEAMS as source of truth for team definitions
         // Apply class corrections to any stale data coming from Firebase
-        const fbTeams = applyClassCorrections(migrateTeams(data.teams||[]));
-        const defaultIds = new Set(DEFAULT_TEAMS.map(t=>t.id));
-        const customTeams = fbTeams.filter(t=>!defaultIds.has(t.id));
-        TEAMS = [...JSON.parse(JSON.stringify(DEFAULT_TEAMS)), ...customTeams];
+        TEAMS = buildTeamList(data.teams||[]);
         buildTM();
+        _schedFormat=data.schedFormat||{};_crossoverRules=data.crossoverRules||[];_preseasonSeeds=data.preseasonSeeds||{};
         state.games = mergeGames(makeSchedule(), migrateGameIds(data.games||[]));
         state.pending = data.pending||[];
         const prevYear=state.year||new Date().getFullYear();
