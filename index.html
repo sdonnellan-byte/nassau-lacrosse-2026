@@ -803,6 +803,13 @@ function buildTM(){TM={};TEAMS.forEach(t=>TM[t.id]=t);}
 // Safe schedule config — populated after state loads, safe to read before
 var _schedFormat={};
 var _crossoverRules=[];
+var _preseasonSeeds={};
+function seededConfTeams(t,conf){
+  const ct=t.filter(x=>x.conf===conf&&!x._ph);
+  const order=(_preseasonSeeds&&_preseasonSeeds[conf])||[];
+  const rank=id=>{const i=order.indexOf(id);return i<0?9999:i;};
+  return ct.map((x,i)=>({x,i})).sort((a,b)=>(rank(a.x.id)-rank(b.x.id))||(a.i-b.i)).map(o=>o.x);
+}
 
 function makeSchedule(teams,schedFormatOverride,crossoverOverride){
   const t=teams||TEAMS;
@@ -844,8 +851,8 @@ function makeSchedule(teams,schedFormatOverride,crossoverOverride){
   rules.forEach(rule=>{
     const confA=parseInt(rule.confA)||rule.confA;
     const confB=parseInt(rule.confB)||rule.confB;
-    const teamsA=t.filter(x=>x.conf===confA&&!x._ph);
-    const teamsB=t.filter(x=>x.conf===confB&&!x._ph);
+    const teamsA=seededConfTeams(t,confA);
+    const teamsB=seededConfTeams(t,confB);
     if(!teamsA.length||!teamsB.length)return;
     // Sort each conf by current standing (use array order as proxy — admin sets via seed positions)
     let gameCount=0;
@@ -959,6 +966,7 @@ function saveState(){
       confNames:state.confNames||{},
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
+      preseasonSeeds:state.preseasonSeeds||{},
       standingsOverrides:state.standingsOverrides||{},
       brackets:state.brackets||{},
       messages:state.messages||[],
@@ -979,6 +987,7 @@ var isAdmin=false;let editGameId=null,schedFilter='pending',schedTeamFilter='';
 // Sync safe schedule config now that state is loaded
 _schedFormat=state.schedFormat||{};
 _crossoverRules=state.crossoverRules||[];
+_preseasonSeeds=state.preseasonSeeds||{};
 if(!state.pending)state.pending=[];
 if(!state.archives)state.archives=[];
 if(!state.playoffSpots)state.playoffSpots={...DEFAULT_PLAYOFF_SPOTS};
@@ -986,6 +995,7 @@ if(!state.confRules)state.confRules={1:'allQualify',2:'allQualify',3:'fillSpots'
 if(!state.confNames)state.confNames={};
 if(!state.schedFormat)state.schedFormat={};
 if(!state.crossoverRules)state.crossoverRules=[];
+if(!state.preseasonSeeds)state.preseasonSeeds={};
 if(!state.standingsOverrides)state.standingsOverrides={};
 if(!state.brackets)state.brackets=JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG));
 if(!state.messages)state.messages=[];
@@ -1801,6 +1811,7 @@ function addNewTeam(){
 function rebuildSchedule(){
   _schedFormat=state.schedFormat||{};
   _crossoverRules=state.crossoverRules||[];
+  _preseasonSeeds=state.preseasonSeeds||{};
   const old={};state.games.forEach(g=>{if(g.played)old[g.id]=g;});
   state.games=mergeGames(makeSchedule(),Object.values(old));
 }
@@ -1902,14 +1913,16 @@ function renderConfMgr(){
   if(cc)cc.textContent=`${totalReal} teams total — `+confs.map(c=>`C${c}: ${TEAMS.filter(t=>t.conf===c&&!t._ph).length}`).join(' · ');
   const el=document.getElementById('conf-mgr');if(!el)return;
   el.innerHTML=confs.map(conf=>{
-    const ct=TEAMS.filter(t=>t.conf===conf);
+    const seeded=seededConfTeams(TEAMS,conf);
+    const ct=[...seeded,...TEAMS.filter(t=>t.conf===conf&&t._ph)];
     const col=cColor(conf);
     return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:9px;overflow:hidden;margin-bottom:10px">
       <div style="padding:8px 13px;border-bottom:2px solid ${col};font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:13px;text-transform:uppercase;display:flex;align-items:center;gap:7px">
         <span class="cb ${cClass(conf)}">Conf ${conf}</span> ${getConfName(conf)} — ${ct.filter(t=>!t._ph).length} teams
       </div>
       <div style="padding:7px">
-        ${ct.map(t=>`<div class="trow">
+        ${ct.map(t=>{const sd=seeded.indexOf(t)+1;return `<div class="trow">
+          ${!t._ph?`<span style="display:inline-flex;align-items:center;gap:2px;margin-right:4px"><b title="Preseason seed" style="min-width:26px;text-align:center;font-family:'Barlow Condensed',sans-serif;font-size:13px;color:var(--text)">#${sd}</b><button class="btn btn-ol btn-sm" style="font-size:10px;padding:1px 5px" onclick="moveSeed(${conf},'${t.id}',-1)" ${sd===1?'disabled':''} title="Move seed up">▲</button><button class="btn btn-ol btn-sm" style="font-size:10px;padding:1px 5px" onclick="moveSeed(${conf},'${t.id}',1)" ${sd===seeded.length?'disabled':''} title="Move seed down">▼</button></span>`:''}
           <span class="tn">${t.name}${t._ph?'<span style="font-size:10px;color:var(--gray);margin-left:5px">(placeholder)</span>':''}</span>
           <span style="font-size:10px;color:var(--gray)">Conf:</span>
           <select style="width:auto;padding:3px 6px;font-size:11px" onchange="moveTeamToConf('${t.id}',this.value)">
@@ -1921,10 +1934,21 @@ function renderConfMgr(){
           </select>
           ${!t._ph?`<button class="btn btn-ol btn-sm" style="font-size:10px;padding:2px 7px;margin-left:2px" onclick="renameTeam('${t.id}')" title="Rename team">✏️</button>`:''}
           ${!t._ph?`<button class="btn btn-d btn-sm" style="font-size:10px;padding:2px 7px" onclick="removeTeam('${t.id}')" title="Remove team">✕</button>`:''}
-        </div>`).join('')}
+        </div>`;}).join('')}
       </div>
     </div>`;
   }).join('');
+}
+function moveSeed(conf,tid,dir){
+  if(!state.preseasonSeeds)state.preseasonSeeds={};
+  const ids=seededConfTeams(TEAMS,conf).map(t=>t.id);
+  const i=ids.indexOf(tid),j=i+dir;
+  if(i<0||j<0||j>=ids.length)return;
+  [ids[i],ids[j]]=[ids[j],ids[i]];
+  state.preseasonSeeds[conf]=ids;
+  _preseasonSeeds=state.preseasonSeeds;
+  rebuildSchedule();_debouncedConfSave();renderAll();renderConfMgr();
+  showToast('Preseason seeds updated - schedule rebuilt');
 }
 
 // ── ARCHIVE ───────────────────────────────────────────────────────────────
@@ -1967,6 +1991,7 @@ function archiveSeason(){
       confNames:state.confNames||{},
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
+      preseasonSeeds:state.preseasonSeeds||{},
       standingsOverrides:{},
       brackets:state.brackets,
       messages:[],
@@ -4677,6 +4702,7 @@ if(isFirebaseConfigured){
         if(data.confNames){state.confNames=data.confNames;}
         if(data.schedFormat){state.schedFormat=data.schedFormat;_schedFormat=data.schedFormat;}
         if(data.crossoverRules){state.crossoverRules=data.crossoverRules;_crossoverRules=data.crossoverRules;}
+        if(data.preseasonSeeds){state.preseasonSeeds=data.preseasonSeeds;_preseasonSeeds=data.preseasonSeeds;}
         if(data.standingsOverrides){state.standingsOverrides=data.standingsOverrides;}
         if(data.brackets){
           if(Date.now()-_bracketSaveTime < 3000){
