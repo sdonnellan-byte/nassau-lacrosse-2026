@@ -2491,7 +2491,7 @@ function buildArcStandings(a){
       var r=rec[tid],t=aT[tid];if(!r||!t)return;
       var g=r.w+r.l+r.t;
       var pct=g>0?(r.w/g).toFixed(3).replace(/^0/,""):".000";
-      html+="<tr><td><span class=\"rnk\">"+(i+1)+"</span>"+t.name+"</td><td class=\"wc\">"+r.w+"</td><td class=\"lc\">"+r.l+"</td><td class=\"pct\">"+pct+"</td></tr>";
+      html+="<tr><td><span class=\"rnk\">"+(i+1)+"</span><a href=\"#\" style=\"color:inherit;text-decoration:underline dotted\" onclick=\"showArcTeam('"+tid+"');return false\">"+t.name+"</a></td><td class=\"wc\">"+r.w+"</td><td class=\"lc\">"+r.l+"</td><td class=\"pct\">"+pct+"</td></tr>";
     });
     html+="</tbody></table></div>";
   });
@@ -2528,9 +2528,9 @@ function buildArcResults(a,filter){
       var as=g.awayScore!=null?g.awayScore:"–";
       var hW=g.homeScore>g.awayScore;var aW=g.awayScore>g.homeScore;
       html+="<div style=\"display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:7px;padding:8px 12px\">";
-      html+="<span style=\"font-size:13px;font-weight:"+(hW?"900":"400")+";color:"+(hW?"var(--text)":"var(--gray)")+";flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap\">"+hT.name+"</span>";
+      html+="<span style=\"font-size:13px;font-weight:"+(hW?"900":"400")+";color:"+(hW?"var(--text)":"var(--gray)")+";flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer\" onclick=\"showArcTeam('"+g.home+"')\">"+hT.name+"</span>";
       html+="<span style=\"font-weight:900;font-size:16px;color:var(--gold);min-width:52px;text-align:center;flex-shrink:0\">"+hs+" – "+as+"</span>";
-      html+="<span style=\"font-size:13px;font-weight:"+(aW?"900":"400")+";color:"+(aW?"var(--text)":"var(--gray)")+";flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right\">"+aT2.name+"</span>";
+      html+="<span style=\"font-size:13px;font-weight:"+(aW?"900":"400")+";color:"+(aW?"var(--text)":"var(--gray)")+";flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right;cursor:pointer\" onclick=\"showArcTeam('"+g.away+"')\">"+aT2.name+"</span>";
       html+="</div>";
     });
   });
@@ -2566,6 +2566,42 @@ function buildArcPlayoffs(a){
     html+="<span style=\"font-size:11px;color:var(--gray)\">"+esc(p.visitor)+" at "+esc(p.home)+"</span></div>";
   });
   return html+"</div>";
+}
+function showArcTeam(tid){
+  var a=state.archives[_arcIdx];if(!a)return;
+  var aT={};(a.teams||[]).forEach(function(t){aT[t.id]=t;});
+  var t=aT[tid];if(!t)return;
+  var games=(a.games||[]).filter(function(g){return g.home===tid||g.away===tid;});
+  var w=0,l=0,ti=0,gf=0,ga=0,rows="";
+  games.sort(function(x,y){return String(aT[x.home===tid?x.away:x.home].name).localeCompare(aT[y.home===tid?y.away:y.home].name);});
+  games.forEach(function(g){
+    var home=g.home===tid,my=home?g.homeScore:g.awayScore,op=home?g.awayScore:g.homeScore;
+    var opp=aT[home?g.away:g.home];if(!opp)return;
+    gf+=my;ga+=op;
+    var res=my>op?"W":my<op?"L":"T";if(res==="W")w++;else if(res==="L")l++;else ti++;
+    var col=res==="W"?"var(--green)":res==="L"?"var(--red,#f66)":"var(--gray)";
+    rows+="<div style=\"display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:7px;padding:8px 12px\">"
+      +"<span style=\"font-weight:900;color:"+col+";width:18px\">"+res+"</span>"
+      +"<span style=\"flex:1;font-size:13px\">"+(home?"vs ":"at ")+opp.name+"</span>"
+      +"<span style=\"font-weight:900;color:var(--gold)\">"+my+" – "+op+"</span></div>";
+  });
+  var nm=String(t.name).toLowerCase();
+  var po=(a.playoffs||[]).filter(function(p){return String(p.result).toLowerCase().indexOf(nm)>=0||String(p.visitor).toLowerCase().indexOf(nm)>=0||String(p.home).toLowerCase().indexOf(nm)>=0;});
+  var esc=function(x){return String(x==null?"":x).replace(/[<>&]/g,"");};
+  var html="<button class=\"btn btn-ol btn-sm\" onclick=\"switchArcTab('standings')\">\u2190 Back to standings</button>"
+    +"<div style=\"font-weight:900;font-size:18px;margin:12px 0 2px\">"+t.name+" <span style=\"font-size:12px;color:var(--gray)\">Class "+t.cls+" \u00b7 Conference "+t.conf+" \u00b7 "+a.year+"</span></div>"
+    +"<div style=\"font-size:13px;color:var(--gray);margin-bottom:10px\">Conference record "+w+"-"+l+(ti?"-"+ti:"")+" \u00b7 Goals for "+gf+", against "+ga+"</div>"
+    +"<div style=\"display:flex;flex-direction:column;gap:4px\">"+(rows||"<div style=\"color:var(--gray)\">No games recorded.</div>")+"</div>";
+  if(po.length){
+    html+="<div style=\"font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin:14px 0 4px\">Playoffs</div><div style=\"display:flex;flex-direction:column;gap:4px\">"
+      +po.map(function(p){return "<div style=\"background:var(--card2);border:1px solid var(--border);border-radius:7px;padding:8px 12px;font-size:13px\"><span style=\"color:var(--gray);font-size:11px\">"+esc(p.date)+" \u00b7 Class "+esc(p.cls)+" "+esc(p.round)+"</span><br><b>"+esc(p.result)+"</b></div>";}).join("")+"</div>";
+  }
+  document.getElementById("arc-tab-standings").classList.remove("active");
+  document.getElementById("arc-tab-results").classList.remove("active");
+  var pt=document.getElementById("arc-tab-playoffs");if(pt)pt.classList.remove("active");
+  document.getElementById("arc-modal-body").style.display="none";
+  document.getElementById("arc-results-search").style.display="none";
+  var r=document.getElementById("arc-modal-results");r.style.display="";r.innerHTML=html;
 }
 function filterArcResults(){
   var a=state.archives[_arcIdx];if(!a)return;
