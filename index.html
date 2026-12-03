@@ -628,6 +628,12 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
       <button class="btn btn-w" onclick="archiveSeason()" style="width:100%;margin-top:7px">📦 Archive &amp; Start New Season</button>
     </div>
     <div class="dvd"></div>
+    <div class="stitle">Recover &amp; Back Up</div>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Recover looks for an older season saved in <b>this</b> browser (use it on any device that had the site open before you archived). Backup downloads everything as a file you can keep.</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+      <button class="btn btn-ol btn-sm" onclick="recoverLocalSeason()">🔍 Look for older season in this browser</button>
+      <button class="btn btn-ol btn-sm" onclick="downloadBackup()">⬇️ Download full backup</button>
+    </div>
     <div class="stitle">Previous Archives
       <span style="font-size:11px;font-weight:400;color:var(--gray);text-transform:none;letter-spacing:0;margin-left:8px">Click 🔄 Restore to make an archived season the active live season again</span>
     </div>
@@ -2070,6 +2076,45 @@ function archiveSeason(){
   },300);
 }
 
+function downloadBackup(){
+  const data={exportedAt:new Date().toISOString(),state:JSON.parse(JSON.stringify(state)),teams:TEAMS.filter(t=>!t._ph)};
+  const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+  a.download='nassau-lacrosse-backup-'+(state.year||'')+'-'+new Date().toISOString().slice(0,10)+'.json';
+  document.body.appendChild(a);a.click();a.remove();
+}
+function recoverLocalSeason(){
+  let best=null;
+  try{
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k||k.indexOf('ncgl')!==0)continue;
+      let d;try{d=JSON.parse(localStorage.getItem(k));}catch(e){continue;}
+      if(!d||!Array.isArray(d.games))continue;
+      const played=d.games.filter(g=>g.played).length;
+      const yr=d.year||0;
+      const have=(state.archives||[]).some(a=>a.year===yr);
+      if(played>0&&!have&&yr&&yr<(state.year||9999)&&(!best||played>best.played))best={k,d,played,yr};
+      // also season data inside archives stored locally
+      (d.archives||[]).forEach(a=>{
+        if(a&&a.year&&!(state.archives||[]).some(x=>x.year===a.year)&&(a.games||[]).length&&(!best||a.games.length>best.played))
+          best={k,d:{year:a.year,teams:a.teams,games:a.games,playoffSpots:a.playoffSpots},played:a.games.length,yr:a.year};
+      });
+    }
+  }catch(e){showToast('Could not read this browser\'s saved data','tw');return;}
+  if(!best){alert('No older season found in this browser. Try another device that had the site open before you archived.');return;}
+  if(!confirm('Found a '+best.yr+' season with '+best.played+' played games in this browser. Restore it as an archive?'))return;
+  const d=best.d;
+  const arc={year:best.yr,archivedAt:Date.now(),teams:JSON.parse(JSON.stringify((d.teams||TEAMS).filter(t=>!t._ph))),games:JSON.parse(JSON.stringify(d.games.filter(g=>g.played))),gamesPlayed:best.played,playoffSpots:JSON.parse(JSON.stringify(d.playoffSpots||state.playoffSpots||DEFAULT_PLAYOFF_SPOTS)),recovered:true};
+  if(d.brackets)arc.brackets=JSON.parse(JSON.stringify(d.brackets));
+  state.archives=state.archives||[];
+  state.archives.push(arc);state.archives.sort((a,b)=>b.year-a.year);
+  if(window._fbDB){
+    const copy=JSON.parse(JSON.stringify(state.archives));
+    window._fbDB.ref('ncgl2026').update({archives:copy,archiveBackup:copy}).then(()=>showToast('\u2713 '+best.yr+' restored to Archives')).catch(e=>showToast('CLOUD SAVE FAILED: '+(e&&e.message||e),'tw'));
+  }else saveState();
+  renderArcListAdmin();
+}
 function renderArcListAdmin(){
   const el=document.getElementById('arc-list-admin');if(!el)return;
   const arcs=state.archives||[];
