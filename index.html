@@ -531,6 +531,26 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
     <div class="stitle">🥍 Playoff Bracket Management</div>
     <div class="info">Brackets are automatically seeded from current standings in real time — only you can see them until you toggle a class to <strong>Public</strong>. Toggle to publish each bracket publicly. You can still edit seeds, dates, venues, and match scores directly.</div>
     <div id="bracket-admin-controls"></div>
+    <div class="dvd"></div>
+    <div class="stitle">Other Playoff Games (Long Island, State, outside teams)</div>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Add results against teams from other sections or later rounds. They show in Schedule &rarr; Playoffs and are saved in the season archive.</p>
+    <div style="background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:12px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <div class="fg" style="margin:0"><label>Class</label><select id="ep-cls"><option>A</option><option>B</option><option>C</option><option>D</option></select></div>
+        <div class="fg" style="margin:0"><label>Round</label><input type="text" id="ep-round" list="ep-rounds" placeholder="e.g. LI Championship" style="width:170px"><datalist id="ep-rounds"><option value="LI Championship"><option value="NYSPHSAA Regional"><option value="NYSPHSAA Semifinal"><option value="NYSPHSAA Championship"></datalist></div>
+        <div class="fg" style="margin:0"><label>Date</label><input type="text" id="ep-date" placeholder="e.g. Sunday, June 7th" style="width:150px"></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin-top:8px">
+        <div class="fg" style="margin:0"><label>Team 1</label><input type="text" id="ep-top" list="ep-teams" style="width:190px"></div>
+        <div class="fg" style="margin:0"><label>Score</label><input type="number" id="ep-ts" min="0" max="99" style="width:70px"></div>
+        <div class="fg" style="margin:0"><label>Team 2</label><input type="text" id="ep-bot" list="ep-teams" style="width:190px"></div>
+        <div class="fg" style="margin:0"><label>Score</label><input type="number" id="ep-bs" min="0" max="99" style="width:70px"></div>
+        <button class="btn btn-ok btn-sm" onclick="epAdd()">+ Add game</button>
+      </div>
+      <datalist id="ep-teams"></datalist>
+      <div id="ep-err" class="em" style="display:none;margin-top:6px"></div>
+      <div id="ep-list" style="margin-top:10px;font-size:12px"></div>
+    </div>
   </div>
 
   <!-- CONFERENCES & TEAMS -->
@@ -969,7 +989,7 @@ function loadState(){
       buildTM();
       _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};
       const migratedGames=migrateGameIds(parsed.games||[]);
-      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,standingsOverrides:parsed.standingsOverrides};
+      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,extraPlayoffs:parsed.extraPlayoffs,standingsOverrides:parsed.standingsOverrides};
     }
   }catch(e){console.warn('v7 load:',e);}
 
@@ -1031,6 +1051,7 @@ function saveState(){
       crossoverRules:state.crossoverRules||[],
       preseasonSeeds:state.preseasonSeeds||{},
       confList:[...new Set(TEAMS.map(t=>t.conf))].sort((a,b)=>a-b),
+      extraPlayoffs:state.extraPlayoffs||[],
       standingsOverrides:state.standingsOverrides||{},
       brackets:state.brackets||{},
       messages:state.messages||[],
@@ -1071,6 +1092,7 @@ if(!state.schedFormat)state.schedFormat={};
 if(!state.crossoverRules)state.crossoverRules=[];
 if(!state.preseasonSeeds)state.preseasonSeeds={};
 if(!state.standingsOverrides)state.standingsOverrides={};
+if(!state.extraPlayoffs)state.extraPlayoffs=[];
 if(!state.brackets)state.brackets=JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG));
 if(!state.messages)state.messages=[];
 if(!state.playinDate)state.playinDate='';
@@ -2054,7 +2076,8 @@ function archiveSeason(){
   const played=state.games.filter(g=>g.played);
   if(played.length===0&&!confirm('No games played yet. Archive anyway?'))return;
   state.archives=state.archives||[];
-  state.archives.unshift({year,archivedAt:Date.now(),teams:JSON.parse(JSON.stringify(TEAMS.filter(t=>!t._ph))),games:JSON.parse(JSON.stringify(played)),gamesPlayed:played.length,playoffSpots:JSON.parse(JSON.stringify(state.playoffSpots||DEFAULT_PLAYOFF_SPOTS))});
+  state.archives.unshift({year,archivedAt:Date.now(),teams:JSON.parse(JSON.stringify(TEAMS.filter(t=>!t._ph))),games:JSON.parse(JSON.stringify(played)),gamesPlayed:played.length,playoffSpots:JSON.parse(JSON.stringify(state.playoffSpots||DEFAULT_PLAYOFF_SPOTS)),playoffs:buildPlayoffArchiveList()});
+  state.extraPlayoffs=[];
   state.year=year+1;state.pending=[];
   state.brackets=JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG));
   state.messages=[];
@@ -2078,6 +2101,7 @@ function archiveSeason(){
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
       preseasonSeeds:state.preseasonSeeds||{},
+      extraPlayoffs:[],
       standingsOverrides:{},
       brackets:state.brackets,
       messages:[],
@@ -2559,7 +2583,7 @@ function buildArcPlayoffs(a){
   var html="<div style=\"display:flex;flex-direction:column;gap:4px\">",lastDate="";
   var esc=function(x){return String(x==null?"":x).replace(/[<>&]/g,"");};
   list.forEach(function(p){
-    if(p.date!==lastDate){lastDate=p.date;html+="<div style=\"font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin-top:12px;padding:0 4px\">"+esc(p.date)+"</div>";}
+    if(p.date!==lastDate){lastDate=p.date;html+="<div style=\"font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin-top:12px;padding:0 4px\">"+esc(p.date||"Playoffs")+"</div>";}
     html+="<div style=\"display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:7px;padding:8px 12px;flex-wrap:wrap\">";
     html+="<span style=\"font-size:11px;color:var(--gray);min-width:150px\">Class "+esc(p.cls)+" · "+esc(p.round)+"</span>";
     html+="<span style=\"font-weight:800;font-size:14px;color:var(--text);flex:1\">"+esc(p.result)+"</span>";
@@ -2996,13 +3020,34 @@ function applySchedFormat(){
   else showToast('\u2713 Schedule rebuilt with new format!');
 }
 
-function renderSchedPlayoffs(){
-  const el=document.getElementById('sched-list');
-  if(!el)return;
-  const clsColors={A:'var(--cA)',B:'var(--cB)',C:'var(--cC)',D:'var(--cD)'};
-  const clsNames={A:'Class A',B:'Class B',C:'Class C',D:'Class D'};
-  // Sort order for rounds
-  const roundOrder=['First Round','Quarter Finals','Semifinals','Finals'];
+function epRender(){
+  var dl=document.getElementById('ep-teams');
+  if(dl&&!dl.children.length)dl.innerHTML=TEAMS.filter(function(t){return !t._ph;}).map(function(t){return '<option value="'+String(t.name).replace(/"/g,'')+'">';}).join('');
+  var el=document.getElementById('ep-list');if(!el)return;
+  var l=state.extraPlayoffs||[];
+  if(!l.length){el.innerHTML='<span style="color:var(--gray)">No extra playoff games added yet.</span>';return;}
+  el.innerHTML=l.map(function(e,i){return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)"><span style="flex:1">Class '+e.cls+' &middot; '+(e.round||'')+(e.date?' &middot; '+e.date:'')+': <b>'+e.top+' '+e.topScore+'</b> - <b>'+e.bot+' '+e.botScore+'</b></span><button class="btn btn-d btn-sm" style="font-size:10px;padding:1px 6px" onclick="epRemove('+i+')">x</button></div>';}).join('');
+}
+function epAdd(){
+  var err=document.getElementById('ep-err');err.style.display='none';
+  function bad(m){err.textContent=m;err.style.display='block';}
+  var top=cleanName(document.getElementById('ep-top').value),bot=cleanName(document.getElementById('ep-bot').value);
+  var ts=document.getElementById('ep-ts').value,bs=document.getElementById('ep-bs').value;
+  if(!top||!bot)return bad('Enter both team names.');
+  if(top.toLowerCase()===bot.toLowerCase())return bad('The two teams must be different.');
+  if(ts===''||bs==='')return bad('Enter both scores.');
+  var round=cleanName(document.getElementById('ep-round').value)||'Other playoff game';
+  state.extraPlayoffs=state.extraPlayoffs||[];
+  state.extraPlayoffs.push({cls:document.getElementById('ep-cls').value,round:round,date:cleanName(document.getElementById('ep-date').value),top:top,bot:bot,topScore:clampScore(ts),botScore:clampScore(bs)});
+  ['ep-top','ep-bot','ep-ts','ep-bs'].forEach(function(id){document.getElementById(id).value='';});
+  saveState();renderAll();epRender();showToast('\u2713 Playoff game added');
+}
+function epRemove(i){
+  if(!confirm('Remove this playoff game?'))return;
+  state.extraPlayoffs.splice(i,1);saveState();renderAll();epRender();
+}
+function collectPlayoffRows(){
+  const rounds0=null;
   const summaryRows=[];
   ['A','B','C','D'].forEach(cls=>{
     const cfg=state.brackets&&state.brackets[cls];
@@ -3014,7 +3059,7 @@ function renderSchedPlayoffs(){
       if(key==='playin'){
         // Play-in game
         const winner=st.winner==='top'?st.top:st.bot;
-        summaryRows.push({cls,ri:-1,round:'Play-In',top:st.top,bot:st.bot,topScore:st.topScore,botScore:st.botScore,winner});
+        summaryRows.push({cls,ri:-1,round:'Play-In',top:st.top,bot:st.bot,topScore:st.topScore,botScore:st.botScore,winner,date:''});
         return;
       }
       const m=key.match(/^r(\d+)m(\d+)$/);
@@ -3022,9 +3067,31 @@ function renderSchedPlayoffs(){
       const ri=parseInt(m[1]);
       const roundInfo=rounds[ri]||{name:'Round '+(ri+1)};
       const winner=st.winner==='top'?st.top:st.winner==='bot'?st.bot:'';
-      summaryRows.push({cls,ri,round:roundInfo.name,top:st.top,bot:st.bot,topScore:st.topScore,botScore:st.botScore,winner});
+      summaryRows.push({cls,ri,round:roundInfo.name,top:st.top,bot:st.bot,topScore:st.topScore,botScore:st.botScore,winner,date:roundInfo.date||''});
     });
   });
+  (state.extraPlayoffs||[]).forEach((e,i)=>{
+    const w=e.topScore>e.botScore?e.top:e.botScore>e.topScore?e.bot:'';
+    summaryRows.push({cls:e.cls,ri:50+i,round:e.round||'Other playoff game',top:e.top,bot:e.bot,topScore:e.topScore,botScore:e.botScore,winner:w,date:e.date||'',extra:true});
+  });
+  return summaryRows;
+}
+function buildPlayoffArchiveList(){
+  const rows=collectPlayoffRows().slice().sort((a,b)=>(a.cls<b.cls?-1:a.cls>b.cls?1:0)||a.ri-b.ri);
+  return rows.map(r=>{
+    const topWon=r.topScore>=r.botScore;
+    const result=topWon?(r.top+' '+r.topScore+', '+r.bot+' '+r.botScore):(r.bot+' '+r.botScore+', '+r.top+' '+r.topScore);
+    return {date:r.date||'',time:'',round:String(r.round||'').toUpperCase(),cls:r.cls,visitor:r.bot||'TBD',home:r.top||'TBD',result:result};
+  });
+}
+function renderSchedPlayoffs(){
+  const el=document.getElementById('sched-list');
+  if(!el)return;
+  const clsColors={A:'var(--cA)',B:'var(--cB)',C:'var(--cC)',D:'var(--cD)'};
+  const clsNames={A:'Class A',B:'Class B',C:'Class C',D:'Class D'};
+  // Sort order for rounds
+  const roundOrder=['First Round','Quarter Finals','Semifinals','Finals'];
+  const summaryRows=collectPlayoffRows();
   if(!summaryRows.length){
     el.innerHTML='<div style="color:var(--gray);font-size:14px;padding:24px;text-align:center">No playoff results yet.</div>';
     return;
@@ -4848,7 +4915,7 @@ function switchAdminSub(name,el){
   document.getElementById('asub-'+name).classList.add('active');
   if(name==='conferences')renderConfMgr();
   if(name==='archive'){renderArcListAdmin();updateTitle();}
-  if(name==='playoffs'){initBrackets();renderBracketAdminControls();}
+  if(name==='playoffs'){initBrackets();renderBracketAdminControls();epRender();}
   if(name==='messages')renderMessages();
 }
 
@@ -5064,6 +5131,7 @@ if(isFirebaseConfigured){
         if(data.schedFormat){state.schedFormat=data.schedFormat;_schedFormat=data.schedFormat;}
         if(data.crossoverRules){state.crossoverRules=data.crossoverRules;_crossoverRules=data.crossoverRules;}
         if(data.preseasonSeeds){state.preseasonSeeds=data.preseasonSeeds;_preseasonSeeds=data.preseasonSeeds;}
+        state.extraPlayoffs=data.extraPlayoffs||[];
         if(data.standingsOverrides){state.standingsOverrides=data.standingsOverrides;}
         if(data.brackets){
           if(Date.now()-_bracketSaveTime < 3000){
