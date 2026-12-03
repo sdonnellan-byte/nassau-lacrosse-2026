@@ -295,6 +295,7 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
     <div id="arc-tab-bar" style="display:none;gap:6px;margin-bottom:12px;flex-wrap:wrap">
       <button class="fbtn active" id="arc-tab-standings" onclick="switchArcTab('standings')">📊 Standings</button>
       <button class="fbtn" id="arc-tab-results" onclick="switchArcTab('results')">🥍 Game Results</button>
+      <button class="fbtn" id="arc-tab-playoffs" onclick="switchArcTab('playoffs')" style="display:none">🏆 Playoffs</button>
       <input type="text" id="arc-results-search" placeholder="Filter by team…" oninput="filterArcResults()" style="display:none;flex:1;min-width:140px;max-width:240px;font-size:13px;padding:5px 10px;background:var(--navy);border:1px solid var(--border);border-radius:20px;color:var(--text)">
     </div>
     <div id="arc-modal-body" style="overflow-y:auto;max-height:70vh"></div>
@@ -630,7 +631,19 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
     </div>
     <div class="dvd"></div>
     <div class="stitle">Enter a Past Season</div>
-    <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Re-enter old game results and save them as an archived season. Uses the original 2026 conferences (1-4). Does not touch the live season.</p>
+    <div style="background:var(--card2);border:1px solid var(--gold);border-radius:9px;padding:12px;margin-bottom:10px">
+      <div style="font-weight:700;margin-bottom:6px">2026: load the official results</div>
+      <div style="font-size:12px;color:var(--gray);margin-bottom:8px">Builds the 2026 archive from the Section VIII standings PDF: all 302 conference games, final standings and playoff results.</div>
+      <button class="btn btn-w btn-sm" onclick="loadOfficial2026()" style="margin-bottom:12px">📥 Load official 2026 season</button>
+      <div style="font-weight:700;margin-bottom:6px">Or type scores by hand: load the original schedule</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <div class="fg" style="margin:0"><label>Conference</label><select id="pss-conf" onchange="pssRender()"></select></div>
+        <button class="btn btn-ok btn-sm" onclick="pssLoad()">📅 Load original 2026 schedule</button>
+        <button class="btn btn-w btn-sm" id="pss-save" onclick="pssSave()" style="display:none">💾 Save scores entered so far</button>
+      </div>
+      <div id="pss-list" style="margin-top:10px"></div>
+    </div>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Or add single games by hand below. Re-enter old game results and save them as an archived season. Uses the original 2026 conferences (1-4). Does not touch the live season.</p>
     <div style="background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:12px;margin-bottom:10px">
       <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
         <div class="fg" style="margin:0"><label>Year</label><input type="number" id="ps-year" value="2026" style="width:90px"></div>
@@ -2095,6 +2108,70 @@ function archiveSeason(){
   },300);
 }
 
+var _OFF2026={g:[["PLAIN","ROS",18,4,2],["GN_SOUTH","IT",5,18,4],["PORT","NS",10,8,1],["SYO","GC",6,16,1],["LB","SS",7,10,1],["PEQ","LYN",16,6,1],["WAN","FARM",7,18,1],["HEW","NHP",2,13,3],["HEMP","GCOVE",0,20,4],["SEW","IT",2,12,4],["ELM","CLAR",5,14,4],["HERR","WH",7,16,4],["VSC","JER",5,9,4],["MAC","SEA",6,16,2],["OCEAN","PLAIN",7,10,2],["LV","CAL",9,7,2],["BETH","FA",15,8,2],["CP","ROS",16,8,2],["BELL","MIN",11,2,3],["OB","HICK",15,11,3],["POB","WHE",18,6,3],["FP","CAREY",14,5,3],["GC","PORT",17,5,1],["CSH","SS",7,4,1],["MAN","LYN",15,1,1],["PEQ","NS",16,4,1],["WAN","SYO",14,15,1],["EM","BALD",14,5,3],["GCOVE","ROOS",14,2,4],["IT","HEMP",15,1,4],["CLAR","SEW",10,3,4],["FREE","HERR",11,12,4],["LB","FARM",6,15,1],["PLAIN","BETH",7,11,2],["CAL","OCEAN",7,9,2],["FA","MEP",11,4,2],["DIV","CP",5,15,2],["ROS","MAC",8,16,2],["MIN","OB",5,12,3],["BALD","POB",2,14,3],["CAREY","HEW",14,10,3],["NHP","BELL",5,8,3],["IT","ELM",15,0,4],["NS","LYN",7,9,1],["HICK","EM",13,2,3],["WHE","FP",7,18,3],["GCOVE","SEW",13,1,4],["CLAR","GN_SOUTH",14,3,4],["MER","HERR",18,3,4],["WH","GN_NORTH",16,5,4],["FREE","VSC",4,8,4],["ROOS","HEMP",11,1,4],["MEP","DIV",6,7,2],["MEP","LV",2,15,2],["CAREY","MIN",8,2,3],["FP","OB",9,12,3],["ROOS","IT",1,20,4],["SEW","MER",6,17,4],["GN_SOUTH","FREE",8,6,4],["GN_NORTH","VSC",8,10,4],["HEW","HICK",1,13,3],["SYO","SS",11,12,1],["PORT","CSH",6,16,1],["PEQ","LB",16,6,1],["DIV","SEA",3,15,2],["MAC","PLAIN",10,11,2],["CP","CAL",12,8,2],["BETH","OCEAN",15,2,2],["POB","EM",11,6,3],["HEMP","CLAR",0,18,4],["MER","ELM",17,5,4],["HERR","JER",7,12,4],["FARM","GC",8,16,1],["MAN","WAN",20,4,1],["ROS","FA",4,16,2],["GC","PEQ",21,9,1],["MAN","CSH",18,8,1],["MAN","NS",15,3,1],["WAN","PEQ",6,14,1],["ELM","WH",5,17,4],["SEA","LV",11,9,2],["CAL","MAC",9,6,2],["MIN","POB",5,14,3],["BALD","NHP",0,10,3],["HICK","BELL",15,10,3],["OB","HEW",19,6,3],["EM","FP",14,6,3],["GCOVE","CLAR",12,11,4],["ROOS","MER",3,14,4],["HEMP","WH",0,17,4],["GN_SOUTH","VSC",5,3,4],["HERR","GN_NORTH",22,12,4],["ELM","JER",2,14,4],["WHE","CAREY",8,12,3],["SS","NS",12,4,1],["CSH","SYO",18,4,1],["MAN","PORT",17,2,1],["LYN","FARM",6,15,1],["SEA","BETH",14,10,2],["CP","LV",9,15,2],["OCEAN","MEP",14,6,2],["FA","DIV",13,6,2],["GN_NORTH","FREE",18,10,4],["LB","WAN",12,7,1],["MIN","HEW",12,5,3],["HICK","BALD",15,5,3],["OB","WHE",16,5,3],["EM","CAREY",9,5,3],["POB","NHP",11,12,3],["FP","BELL",10,11,3],["IT","GCOVE",18,6,4],["CLAR","ROOS",22,2,4],["MER","HEMP",18,1,4],["WH","SEW",14,0,4],["FREE","ELM",7,5,4],["JER","GN_SOUTH",6,5,4],["VSC","HERR",8,9,4],["SEA","CP",13,9,2],["CAL","PLAIN",5,8,2],["LV","FA",11,6,2],["BETH","ROS",15,6,2],["MEP","MAC",4,14,2],["OCEAN","DIV",11,5,2],["CAREY","NHP",7,9,3],["WAN","GC",4,23,1],["SS","LYN",17,5,1],["LB","SYO",14,13,1],["PEQ","PORT",18,6,1],["BELL","BALD",12,4,3],["SEW","FREE",5,13,4],["GN_SOUTH","HERR",13,8,4],["CSH","FARM",16,6,1],["ROS","CAL",6,15,2],["MER","IT",11,18,4],["ROOS","FREE",6,14,4],["HEMP","JER",0,16,4],["SEW","VSC",4,7,4],["ELM","GN_NORTH",9,18,4],["CSH","GC",8,10,1],["LYN","LB",10,16,1],["FARM","PEQ",4,18,1],["NS","WAN",3,8,1],["SYO","PORT",14,8,1],["CAL","SEA",10,9,2],["PLAIN","LV",14,6,2],["FA","OCEAN",10,9,2],["MAC","CP",14,15,2],["WHE","NHP",9,11,3],["GCOVE","WH",14,12,4],["SS","MAN",11,9,1],["NHP","FP",3,8,3],["BALD","OB",4,14,3],["CAREY","POB",11,10,3],["BELL","HEW",19,9,3],["MER","GCOVE",11,15,4],["CLAR","IT",9,10,4],["FREE","HEMP",11,0,4],["JER","SEW",11,1,4],["VSC","ELM",11,2,4],["DIV","BETH",1,13,2],["PEQ","CSH",8,9,1],["PORT","LYN",7,6,1],["HICK","MIN",12,8,3],["GN_NORTH","MER",6,17,4],["WH","GN_SOUTH",14,3,4],["WHE","EM",10,4,3],["BETH","CAL",12,10,2],["GC","NS",17,9,1],["WAN","SS",10,9,1],["LB","MAN",7,16,1],["SEA","ROS",17,8,2],["MEP","PLAIN",4,16,2],["OCEAN","LV",5,4,2],["CP","FA",12,11,2],["WH","ROOS",1,0,4],["JER","GN_NORTH",17,7,4],["VSC","HEMP",15,2,4],["SYO","FARM",13,10,1],["MAC","DIV",9,5,2],["MIN","NHP",6,13,3],["FP","BALD",12,7,3],["POB","HICK",8,10,3],["EM","OB",6,12,3],["HEW","WHE",6,11,3],["BELL","CAREY",16,4,3],["GCOVE","JER",9,10,4],["IT","FREE",21,8,4],["CLAR","WH",13,10,4],["HEMP","GN_NORTH",0,14,4],["SEW","HERR",7,16,4],["ELM","GN_SOUTH",10,11,4],["ROOS","VSC",0,12,4],["ROS","MEP",10,7,2],["SEA","FA",15,5,2],["EM","MIN",8,5,3],["BALD","HEW",8,5,3],["HICK","FP",17,11,3],["OB","POB",13,12,3],["FREE","GCOVE",5,18,4],["MER","CLAR",13,11,4],["JER","ROOS",18,1,4],["GN_NORTH","SEW",19,8,4],["HERR","ELM",7,11,4],["WHE","BELL",7,12,3],["LB","GC",5,16,1],["SS","PORT",14,3,1],["CSH","WAN",16,5,1],["MAN","PEQ",16,15,1],["LYN","SYO",7,16,1],["OCEAN","SEA",3,14,2],["PLAIN","CP",14,8,2],["FA","MAC",9,10,2],["WH","IT",14,16,4],["FARM","NS",17,10,1],["LV","BETH",9,10,2],["DIV","ROS",8,4,2],["SEW","ELM",3,9,4],["MIN","WHE",10,11,3],["CAREY","BALD",11,4,3],["NHP","HICK",5,12,3],["BELL","OB",6,20,3],["HEW","EM",10,6,3],["FP","POB",10,9,3],["GCOVE","GN_NORTH",19,5,4],["IT","VSC",17,10,4],["CLAR","JER",13,14,4],["MER","FREE",16,4,4],["ROOS","HERR",4,11,4],["HEMP","GN_SOUTH",0,17,4],["SS","PEQ",9,13,1],["CSH","LB",9,10,1],["FARM","PORT",17,5,1],["NS","SYO",9,13,1],["DIV","PLAIN",2,15,2],["MAC","LV",13,14,2],["CP","OCEAN",10,11,2],["MEP","BETH",4,19,2],["CAL","MEP",14,3,2],["VSC","GCOVE",5,13,4],["JER","IT",9,16,4],["FREE","CLAR",5,19,4],["WH","MER",15,12,4],["GN_NORTH","ROOS",10,0,4],["HERR","HEMP",13,3,4],["GN_SOUTH","SEW",12,2,4],["LYN","WAN",7,11,1],["MAN","GC",8,16,1],["GC","LYN",16,5,1],["FARM","SS",12,8,1],["NS","CSH",6,17,1],["SYO","MAN",7,13,1],["PORT","LB",14,18,1],["LV","ROS",12,5,2],["FP","MIN",14,10,3],["GCOVE","GN_SOUTH",18,5,4],["IT","HERR",17,1,4],["CLAR","GN_NORTH",17,5,4],["MER","VSC",15,7,4],["HEMP","SEW",3,13,4],["ROOS","ELM",2,11,4],["CAL","DIV",15,6,2],["MEP","SEA",3,14,2],["PLAIN","FA",20,10,2],["BETH","CP",17,7,2],["WH","JER",10,7,4],["OCEAN","MAC",13,14,2],["BALD","WHE",4,10,3],["HICK","CAREY",13,3,3],["OB","NHP",9,4,3],["EM","BELL",7,8,3],["POB","HEW",15,1,3],["HERR","GCOVE",7,19,4],["GN_NORTH","IT",4,12,4],["VSC","CLAR",3,20,4],["JER","MER",12,9,4],["FREE","WH",10,14,4],["GN_SOUTH","ROOS",14,1,4],["ELM","HEMP",13,0,4],["GC","SS",16,11,1],["LYN","CSH",6,18,1],["NS","LB",10,12,1],["SYO","PEQ",9,19,1],["SEA","PLAIN",7,6,2],["FA","CAL",8,9,2],["ROS","OCEAN",11,17,2],["CP","MEP",15,6,2],["SEW","ROOS",12,4,4],["FARM","MAN",6,17,1],["MAC","BETH",7,17,2],["MIN","BALD",8,1,3],["CAREY","OB",3,12,3],["NHP","EM",13,5,3],["BELL","POB",13,8,3],["HEW","FP",11,19,3],["HERR","CLAR",7,15,4],["VSC","WH",7,15,4],["WHE","HICK",11,12,3],["ELM","GCOVE",3,17,4],["JER","FREE",14,6,4],["GN_NORTH","GN_SOUTH",4,9,4],["DIV","LV",7,15,2],["PORT","WAN",7,8,1]],po:[["Tuesday, May 12th","5:00 PM","PLAY-IN GAME","C","ISLAND TREES","FLORAL PARK","Island Trees 14, Floral Park 12"],["Wednesday, May 13th","4:00 PM","QUARTERFINAL","A","#8 EAST MEADOW","#1 MASSAPEQUA","Massapequa 18, East Meadow 1"],["Wednesday, May 13th","5:00 PM","FIRST ROUND","B","#10 BELLMORE JFK","#7 LEVITTOWN DIVISION","Bellmore JFK 10, Levittown Division 8"],["Wednesday, May 13th","7:00 PM","FIRST ROUND","B","#9 MEPHAM","#8 ROSLYN","Roslyn 7, Mepham 5"],["Thursday, May 14th","5:00 PM","QUARTERFINAL","A","#7 PLAINVIEW-OLD BETHPAGE JFK","#2 FARMINGDALE","Farmingdale 18, Plainview-Old Bethpage JFK 4"],["Thursday, May 14th","5:00 PM","QUARTERFINAL","A","#6 HICKSVILLE","#3 SYOSSET","Syosset 19, Hicksville 10"],["Thursday, May 14th","6:00 PM","QUARTERFINAL","A","#5 OCEANSIDE","#4 PORT WASHINGTON","Port Washington 10, Oceanside 7"],["Friday, May 15th","4:00 PM","QUARTERFINAL","C","#5 SEAFORD","#4 NORTH SHORE","North Shore 11, Seaford 10"],["Friday, May 15th","5:00 PM","QUARTERFINAL","C","#7 FRIENDS ACADEMY","#2 WANTAGH","Wantagh 11, Friends Academy 3"],["Friday, May 15th","6:00 PM","QUARTERFINAL","C","#8 ISLAND TREES","#1 SOUTH SIDE","South Side 19, Island Trees 3"],["Friday, May 15th","6:00 PM","QUARTERFINAL","C","#6 PLAINEDGE","#3 LYNBROOK","Plainedge 12, Lynbrook 9"],["Saturday, May 16th","10:00 AM","QUARTERFINAL","B","#8 ROSLYN","#1 GARDEN CITY","Garden City 22, Roslyn 2"],["Saturday, May 16th","10:00 AM","QUARTERFINAL","B","#10 BELLMORE JFK","#2 MANHASSET","Manhasset 22, Bellmore JFK 5"],["Saturday, May 16th","10:00 AM","QUARTERFINAL","B","#5 CALHOUN","#4 BETHPAGE","Bethpage 7, Calhoun 6"],["Saturday, May 16th","12:00 PM","QUARTERFINAL","B","#6 MACARTHUR","#3 LONG BEACH","Long Beach 18, MacArthur 8"],["Monday, May 18th","4:30 PM","SEMIFINAL","D","#3 CARLE PLACE","#2 LOCUST VALLEY","Carle Place 8, Locust Valley 6"],["Monday, May 18th","6:30 PM","SEMIFINAL","D","#4 OYSTER BAY","#1 COLD SPRING HARBOR","Cold Spring Harbor 20, Oyster Bay 1"],["Tuesday, May 19th","4:30 PM","SEMIFINAL","A","#4 PORT WASHINGTON","#1 MASSAPEQUA","Massapequa 12, Port Washington 4"],["Tuesday, May 19th","6:30 PM","SEMIFINAL","A","#3 SYOSSET","#2 FARMINGDALE","Syosset 9, Farmingdale 8"],["Wednesday, May 20th","4:30 PM","SEMIFINAL","B","#4 BETHPAGE","#1 GARDEN CITY","Garden City 17, Bethpage 5"],["Thursday, May 21st","2:00 PM","SEMIFINAL","B","#3 LONG BEACH","#2 MANHASSET","Manhasset 11, Long Beach 6"],["Thursday, May 21st","4:30 PM","SEMIFINAL","C","#6 PLAINEDGE","#2 WANTAGH","Wantagh 13, Plainedge 12 (OT)"],["Thursday, May 21st","6:30 PM","SEMIFINAL","C","#4 NORTH SHORE","#1 SOUTH SIDE","South Side 9, North Shore 7"],["Wednesday, May 27th","4:00 PM","CHAMPIONSHIP","A","#3 SYOSSET","#1 MASSAPEQUA","Massapequa 13, Syosset 5"],["Wednesday, May 27th","6:30 PM","CHAMPIONSHIP","B","#2 MANHASSET","#1 GARDEN CITY","Garden City 11, Manhasset 10"],["Thursday, May 28th","4:00 PM","CHAMPIONSHIP","C","#2 WANTAGH","#1 SOUTH SIDE","South Side 8, Wantagh 7"],["Thursday, May 28th","6:30 PM","CHAMPIONSHIP","D","#3 CARLE PLACE","#1 COLD SPRING HARBOR","Cold Spring Harbor 17, Carle Place 3"],["Sunday, June 7th","10:00 AM","LI CHAMPIONSHIP","A","MASSAPEQUA","HUNTINGTON","Huntington 9, Massapequa 6"],["Sunday, June 7th","12:30 PM","LI CHAMPIONSHIP","B","GARDEN CITY","WESTHAMPTON","Garden City 13, Westhampton 6"],["Sunday, June 7th","3:00 PM","LI CHAMPIONSHIP","C","SOUTH SIDE","SAYVILLE","Sayville 8, South Side 5"],["Sunday, June 7th","5:30 PM","LI CHAMPIONSHIP","D","COLD SPRING HARBOR","BAYPORT-BLUE POINT","Cold Spring Harbor 9, Bayport-Blue Point 7"],["Friday, June 12th","11:30 AM","NYSPHSAA SEMIFINAL","B","NYACK (I)","GARDEN CITY","Garden City 18, Nyack 14"],["Friday, June 12th","4:30 PM","NYSPHSAA SEMIFINAL","D","PLEASANTVILLE (I)","COLD SPRING HARBOR","Cold Spring Harbor 16, Pleasantville 13"],["Saturday, June 13th","11:30 AM","NYSPHSAA CHAMPIONSHIP","B","GARDEN CITY","VICTOR (V)","Victor 13, Garden City 5"],["Saturday, June 13th","4:30 PM","NYSPHSAA CHAMPIONSHIP","D","COLD SPRING HARBOR","PENN YAN (V)","Cold Spring Harbor 11, Penn Yan 8"]]};
+function loadOfficial2026(){
+  if(!confirm('Create the 2026 archive from the official Section VIII results (conference games for standings, plus playoffs)? An existing 2026 archive will be replaced.'))return;
+  var teams=JSON.parse(JSON.stringify(DEFAULT_TEAMS)).filter(function(t){return !t._ph;});
+  var games=_OFF2026.g.map(function(r){return {id:r[0]+'__'+r[1],home:r[0],away:r[1],conf:r[4],homeScore:r[2],awayScore:r[3],played:true};});
+  var po=_OFF2026.po.map(function(r){return {date:r[0],time:r[1],round:r[2],cls:r[3],visitor:r[4],home:r[5],result:r[6]};});
+  var arc={year:2026,archivedAt:Date.now(),teams:teams,games:games,gamesPlayed:games.length,playoffSpots:JSON.parse(JSON.stringify(state.playoffSpots||DEFAULT_PLAYOFF_SPOTS)),playoffs:po,official:true};
+  state.archives=(state.archives||[]).filter(function(a){return a.year!==2026;});
+  state.archives.push(arc);state.archives.sort(function(a,b){return b.year-a.year;});
+  if(window._fbDB){
+    var copy=JSON.parse(JSON.stringify(state.archives));
+    window._fbDB.ref('ncgl2026').update({archives:copy,archiveBackup:copy}).then(function(){showToast('\u2713 2026 archive created: '+games.length+' conference games + '+po.length+' playoff games');}).catch(function(e){showToast('CLOUD SAVE FAILED: '+(e&&e.message||e),'tw');});
+  }else saveState();
+  renderArcListAdmin();
+}
+var _pssGames=null,_pssScores={};
+function pssKey(g){return g.home+'__'+g.away;}
+function pssLoad(){
+  var teams=JSON.parse(JSON.stringify(DEFAULT_TEAMS));
+  _pssGames=makeSchedule(teams,{},[]);
+  var yr=parseInt(document.getElementById('ps-year').value);
+  var arc=(state.archives||[]).find(function(a){return a.year===yr;});
+  _pssScores={};
+  if(arc)(arc.games||[]).forEach(function(g){
+    if(!g.played)return;
+    var f=_pssGames.find(function(x){return (x.home===g.home&&x.away===g.away)||(x.home===g.away&&x.away===g.home);});
+    if(!f)return;
+    _pssScores[pssKey(f)]=f.home===g.home?{h:g.homeScore,a:g.awayScore}:{h:g.awayScore,a:g.homeScore};
+  });
+  var cs=document.getElementById('pss-conf');
+  var confs=[];_pssGames.forEach(function(g){if(confs.indexOf(g.conf)<0)confs.push(g.conf);});confs.sort();
+  cs.innerHTML=confs.map(function(c){return '<option value="'+c+'">Conference '+c+'</option>';}).join('');
+  pssRender();
+}
+function pssSet(k,side,v){
+  var o=_pssScores[k]||(_pssScores[k]={h:'',a:''});
+  o[side]=v===''?'':clampScore(v);
+  var cnt=pssCount();var b=document.getElementById('pss-save');if(b)b.textContent='\uD83D\uDCBE Save '+cnt+' score'+(cnt===1?'':'s')+' entered so far';
+}
+function pssCount(){var n=0;Object.keys(_pssScores).forEach(function(k){var o=_pssScores[k];if(o&&o.h!==''&&o.a!==''&&o.h!=null&&o.a!=null)n++;});return n;}
+function pssRender(){
+  var el=document.getElementById('pss-list'),sv=document.getElementById('pss-save');
+  if(!el||!_pssGames)return;
+  var c=parseInt(document.getElementById('pss-conf').value);
+  var nm={};DEFAULT_TEAMS.forEach(function(t){nm[t.id]=t.name;});
+  var rows=_pssGames.filter(function(g){return g.conf===c;}).sort(function(a,b){return nm[a.home].localeCompare(nm[b.home])||nm[a.away].localeCompare(nm[b.away]);});
+  el.innerHTML='<div style="font-size:11px;color:var(--gray);margin-bottom:4px">'+rows.length+' games. Type both scores for each game that was played; leave others blank. Switching conference keeps what you typed.</div>'+rows.map(function(g){
+    var k=pssKey(g),o=_pssScores[k]||{h:'',a:''};
+    return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)"><span style="flex:1;font-size:12px">'+nm[g.home]+' vs '+nm[g.away]+'</span>'
+     +'<input type="number" min="0" max="99" value="'+o.h+'" style="width:56px" oninput="pssSet(\''+k+'\',\'h\',this.value)">'
+     +'<span>-</span>'
+     +'<input type="number" min="0" max="99" value="'+o.a+'" style="width:56px" oninput="pssSet(\''+k+'\',\'a\',this.value)"></div>';}).join('');
+  sv.style.display='';pssSet('_','h','');delete _pssScores['_'];
+}
+function pssSave(){
+  var games=[];
+  _pssGames.forEach(function(g){
+    var o=_pssScores[pssKey(g)];
+    if(o&&o.h!==''&&o.a!==''&&o.h!=null&&o.a!=null)games.push({id:pssKey(g),home:g.home,away:g.away,conf:g.conf,homeScore:clampScore(o.h),awayScore:clampScore(o.a),played:true});
+  });
+  if(!games.length){showToast('Enter at least one score first','tw');return;}
+  _psGames=games;psSave();
+  var b=document.getElementById('pss-save');if(b)b.textContent='\uD83D\uDCBE Save scores entered so far';
+}
 var _psGames=[];
 function psTeams(){return JSON.parse(JSON.stringify(DEFAULT_TEAMS)).filter(function(t){return !t._ph;});}
 function psFillTeams(){
@@ -2372,6 +2449,7 @@ function viewArchive(idx){
   document.getElementById('arc-tab-bar').style.display='flex';
   document.getElementById('arc-tab-standings').classList.add('active');
   document.getElementById('arc-tab-results').classList.remove('active');
+  var _pt=document.getElementById('arc-tab-playoffs');if(_pt){_pt.classList.remove('active');_pt.style.display=(a.playoffs&&a.playoffs.length)?'':'none';}
   document.getElementById('arc-results-search').style.display='none';
   document.getElementById('arc-results-search').value='';
   document.getElementById('arc-modal-body').style.display='';
@@ -2464,8 +2542,10 @@ function switchArcTab(tab){
   var a=state.archives[_arcIdx];if(!a)return;
   document.getElementById("arc-tab-standings").classList.toggle("active",tab==="standings");
   document.getElementById("arc-tab-results").classList.toggle("active",tab==="results");
+  var _pt2=document.getElementById("arc-tab-playoffs");if(_pt2)_pt2.classList.toggle("active",tab==="playoffs");
   document.getElementById("arc-modal-body").style.display=tab==="standings"?"":"none";
-  document.getElementById("arc-modal-results").style.display=tab==="results"?"":"none";
+  document.getElementById("arc-modal-results").style.display=(tab==="results"||tab==="playoffs")?"":"none";
+  if(tab==="playoffs"){document.getElementById("arc-modal-results").innerHTML=buildArcPlayoffs(a);}
   document.getElementById("arc-results-search").style.display=tab==="results"?"":"none";
   if(tab==="results"){
     var q=document.getElementById("arc-results-search").value||"";
@@ -2473,6 +2553,20 @@ function switchArcTab(tab){
   }
 }
 
+function buildArcPlayoffs(a){
+  var list=a.playoffs||[];
+  if(!list.length)return "<div style=\"color:var(--gray);padding:20px;text-align:center\">No playoff results saved.</div>";
+  var html="<div style=\"display:flex;flex-direction:column;gap:4px\">",lastDate="";
+  var esc=function(x){return String(x==null?"":x).replace(/[<>&]/g,"");};
+  list.forEach(function(p){
+    if(p.date!==lastDate){lastDate=p.date;html+="<div style=\"font-weight:900;font-size:12px;text-transform:uppercase;letter-spacing:2px;color:var(--gold);margin-top:12px;padding:0 4px\">"+esc(p.date)+"</div>";}
+    html+="<div style=\"display:flex;align-items:center;gap:10px;background:var(--card2);border:1px solid var(--border);border-radius:7px;padding:8px 12px;flex-wrap:wrap\">";
+    html+="<span style=\"font-size:11px;color:var(--gray);min-width:150px\">Class "+esc(p.cls)+" · "+esc(p.round)+"</span>";
+    html+="<span style=\"font-weight:800;font-size:14px;color:var(--text);flex:1\">"+esc(p.result)+"</span>";
+    html+="<span style=\"font-size:11px;color:var(--gray)\">"+esc(p.visitor)+" at "+esc(p.home)+"</span></div>";
+  });
+  return html+"</div>";
+}
 function filterArcResults(){
   var a=state.archives[_arcIdx];if(!a)return;
   var q=document.getElementById("arc-results-search").value||"";
