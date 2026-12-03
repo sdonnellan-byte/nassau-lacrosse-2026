@@ -1000,7 +1000,7 @@ function saveState(){
       playinVenue:state.playinVenue||''
     };
     try{_payload=JSON.parse(JSON.stringify(_payload));}catch(e){console.error('payload',e);}
-    window._fbDB.ref('ncgl2026').set(_payload).then(()=>{
+    window._fbDB.ref('ncgl2026').update(_payload).then(()=>{
       const st=document.getElementById('conf-save-status');
       if(st){st.textContent='✓ Saved to cloud';st.style.display='inline';}
     }).catch(e=>{
@@ -1011,7 +1011,7 @@ function saveState(){
     });
     // Write archives separately only when they changed
     const arcHash=JSON.stringify((state.archives||[]).map(a=>a.year+':'+a.archivedAt));
-    if(arcHash!==_lastArchiveHash){
+    if(arcHash!==_lastArchiveHash&&(state.archives||[]).length>0){
       _lastArchiveHash=arcHash;
       window._fbDB.ref('ncgl2026/archives').set(state.archives||[]).catch(()=>{});
     }
@@ -2033,6 +2033,7 @@ function archiveSeason(){
       pending:[],
       year:state.year,
       archives:state.archives,
+      archiveBackup:state.archives,
       playoffSpots:state.playoffSpots||DEFAULT_PLAYOFF_SPOTS,
       confRules:state.confRules||{},
       confNames:state.confNames||{},
@@ -4748,6 +4749,10 @@ if(isFirebaseConfigured){
         const _rawArcs=data.archives||[];
         const _cleanArcs=_rawArcs.filter(a=>!(a._autoArchived&&a.gamesPlayed===0));
         state.archives = _cleanArcs;
+        if(!_cleanArcs.length&&data.archiveBackup&&data.archiveBackup.length){
+          state.archives=data.archiveBackup;
+          setTimeout(()=>{if(window._fbDB)window._fbDB.ref('ncgl2026/archives').set(state.archives).catch(()=>{});},500);
+        }
         if(_cleanArcs.length!==_rawArcs.length){
           // Stale auto-archives found in Firebase — push fix back so everyone sees clean data
           // Write only the cleaned archives — not the whole state (which could overwrite bracket scores)
