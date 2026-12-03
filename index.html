@@ -8,6 +8,7 @@
 <!-- Firebase SDKs (required for live real-time sync) -->
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <style>
 :root{
   --navy:#0a1628;--navy2:#112240;--navy3:#0d1e38;
@@ -628,11 +629,29 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
       <button class="btn btn-w" onclick="archiveSeason()" style="width:100%;margin-top:7px">📦 Archive &amp; Start New Season</button>
     </div>
     <div class="dvd"></div>
+    <div class="stitle">Enter a Past Season</div>
+    <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Re-enter old game results and save them as an archived season. Uses the original 2026 conferences (1-4). Does not touch the live season.</p>
+    <div style="background:var(--card2);border:1px solid var(--border);border-radius:9px;padding:12px;margin-bottom:10px">
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+        <div class="fg" style="margin:0"><label>Year</label><input type="number" id="ps-year" value="2026" style="width:90px"></div>
+        <div class="fg" style="margin:0"><label>Conference</label><select id="ps-conf" onchange="psFillTeams()"></select></div>
+        <div class="fg" style="margin:0"><label>Home team</label><select id="ps-home"></select></div>
+        <div class="fg" style="margin:0"><label>Score</label><input type="number" id="ps-hs" min="0" max="99" style="width:70px"></div>
+        <div class="fg" style="margin:0"><label>Away team</label><select id="ps-away"></select></div>
+        <div class="fg" style="margin:0"><label>Score</label><input type="number" id="ps-as" min="0" max="99" style="width:70px"></div>
+        <button class="btn btn-ok btn-sm" onclick="psAdd()">+ Add game</button>
+      </div>
+      <div id="ps-err" class="em" style="display:none;margin-top:6px"></div>
+      <div id="ps-list" style="margin-top:10px;font-size:12px"></div>
+      <button class="btn btn-w" id="ps-save" onclick="psSave()" style="width:100%;margin-top:8px;display:none">💾 Save these games to the archive</button>
+    </div>
+    <div class="dvd"></div>
     <div class="stitle">Recover &amp; Back Up</div>
     <p style="font-size:12px;color:var(--gray);margin-bottom:8px">Recover looks for an older season saved in <b>this</b> browser (use it on any device that had the site open before you archived). Backup downloads everything as a file you can keep.</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
       <button class="btn btn-ol btn-sm" onclick="recoverLocalSeason()">🔍 Look for older season in this browser</button>
       <button class="btn btn-ol btn-sm" onclick="downloadBackup()">⬇️ Download full backup</button>
+      <button class="btn btn-ol btn-sm" onclick="exportSeasonExcel('live')">📊 Download live season (Excel)</button>
     </div>
     <div class="stitle">Previous Archives
       <span style="font-size:11px;font-weight:400;color:var(--gray);text-transform:none;letter-spacing:0;margin-left:8px">Click 🔄 Restore to make an archived season the active live season again</span>
@@ -2076,6 +2095,107 @@ function archiveSeason(){
   },300);
 }
 
+var _psGames=[];
+function psTeams(){return JSON.parse(JSON.stringify(DEFAULT_TEAMS)).filter(function(t){return !t._ph;});}
+function psFillTeams(){
+  var cs=document.getElementById('ps-conf');if(!cs)return;
+  var all=psTeams();
+  if(!cs.options.length){
+    var confs=[];all.forEach(function(t){if(confs.indexOf(t.conf)<0)confs.push(t.conf);});confs.sort();
+    cs.innerHTML='<option value="all">All teams</option>'+confs.map(function(c){return '<option value="'+c+'">Conference '+c+'</option>';}).join('');
+  }
+  var v=cs.value;
+  var list=all.filter(function(t){return v==='all'||String(t.conf)===v;}).sort(function(a,b){return a.name.localeCompare(b.name);});
+  var opts='<option value="">-- select --</option>'+list.map(function(t){return '<option value="'+t.id+'">'+t.name+'</option>';}).join('');
+  document.getElementById('ps-home').innerHTML=opts;
+  document.getElementById('ps-away').innerHTML=opts;
+}
+function psRender(){
+  var el=document.getElementById('ps-list'),sv=document.getElementById('ps-save');if(!el)return;
+  var nm={};psTeams().forEach(function(t){nm[t.id]=t.name;});
+  if(!_psGames.length){el.innerHTML='';sv.style.display='none';return;}
+  el.innerHTML='<b>'+_psGames.length+' game(s) ready to save:</b>'+_psGames.map(function(g,i){
+    return '<div style="display:flex;gap:8px;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)"><span style="flex:1">'+nm[g.home]+' <b>'+g.homeScore+'</b> - <b>'+g.awayScore+'</b> '+nm[g.away]+'</span><button class="btn btn-d btn-sm" style="font-size:10px;padding:1px 6px" onclick="psRemove('+i+')">x</button></div>';}).join('');
+  sv.style.display='';
+}
+function psRemove(i){_psGames.splice(i,1);psRender();}
+function psAdd(){
+  var err=document.getElementById('ps-err');err.style.display='none';
+  var h=document.getElementById('ps-home').value,a=document.getElementById('ps-away').value;
+  var hsRaw=document.getElementById('ps-hs').value,asRaw=document.getElementById('ps-as').value;
+  function bad(m){err.textContent=m;err.style.display='block';}
+  if(!h||!a)return bad('Pick both teams.');
+  if(h===a)return bad('Pick two different teams.');
+  if(hsRaw===''||asRaw==='')return bad('Enter both scores.');
+  var ht=psTeams().find(function(t){return t.id===h;});
+  var g={id:h+'__'+a,home:h,away:a,conf:ht?ht.conf:0,homeScore:clampScore(hsRaw),awayScore:clampScore(asRaw),played:true};
+  _psGames=_psGames.filter(function(x){return !((x.home===h&&x.away===a)||(x.home===a&&x.away===h));});
+  _psGames.push(g);
+  document.getElementById('ps-hs').value='';document.getElementById('ps-as').value='';
+  document.getElementById('ps-home').value='';document.getElementById('ps-away').value='';
+  psRender();
+}
+function psSave(){
+  var year=parseInt(document.getElementById('ps-year').value);
+  var err=document.getElementById('ps-err');err.style.display='none';
+  if(!year||year<2000||year>=(state.year||9999)){err.textContent='Year must be before the current season ('+state.year+').';err.style.display='block';return;}
+  if(!_psGames.length)return;
+  state.archives=state.archives||[];
+  var arc=state.archives.find(function(a){return a.year===year;});
+  if(arc){
+    if(!confirm('A '+year+' archive already exists. Add these games to it?'))return;
+    var games=(arc.games||[]).filter(function(g){return !_psGames.some(function(n){return (n.home===g.home&&n.away===g.away)||(n.home===g.away&&n.away===g.home);});});
+    arc.games=games.concat(JSON.parse(JSON.stringify(_psGames)));
+    arc.gamesPlayed=arc.games.length;
+  }else{
+    arc={year:year,archivedAt:Date.now(),teams:psTeams(),games:JSON.parse(JSON.stringify(_psGames)),gamesPlayed:_psGames.length,playoffSpots:JSON.parse(JSON.stringify(state.playoffSpots||DEFAULT_PLAYOFF_SPOTS)),entered:true};
+    state.archives.push(arc);
+  }
+  state.archives.sort(function(a,b){return b.year-a.year;});
+  var n=_psGames.length;_psGames=[];psRender();
+  if(window._fbDB){
+    var copy=JSON.parse(JSON.stringify(state.archives));
+    window._fbDB.ref('ncgl2026').update({archives:copy,archiveBackup:copy}).then(function(){showToast('\u2713 '+n+' game(s) saved to the '+year+' archive');}).catch(function(e){showToast('CLOUD SAVE FAILED: '+(e&&e.message||e),'tw');});
+  }else saveState();
+  renderArcListAdmin();
+}
+function exportSeasonExcel(which){
+  var label,teams,games;
+  if(which==='live'){label=String(state.year||'live');teams=TEAMS.filter(function(t){return !t._ph;});games=state.games;}
+  else{var a=state.archives[which];if(!a){showToast('Archive not found','tw');return;}label=String(a.year);teams=a.teams||[];games=a.games||[];}
+  var tm={};teams.forEach(function(t){tm[t.id]=t;});
+  var nm=function(id){return tm[id]?tm[id].name:id;};
+  var played=games.filter(function(g){return g.played;});
+  var rows=played.map(function(g){
+    var hc=tm[g.home]?tm[g.home].conf:g.conf;
+    var w=g.homeScore>g.awayScore?nm(g.home):g.awayScore>g.homeScore?nm(g.away):'Tie';
+    return {Conference:getConfName(hc),Home:nm(g.home),'Home Score':g.homeScore,Away:nm(g.away),'Away Score':g.awayScore,Winner:w};
+  });
+  var rec={};
+  teams.forEach(function(t){rec[t.id]={W:0,L:0,T:0,GF:0,GA:0};});
+  played.forEach(function(g){
+    var h=rec[g.home],aw=rec[g.away];if(!h||!aw)return;
+    h.GF+=g.homeScore;h.GA+=g.awayScore;aw.GF+=g.awayScore;aw.GA+=g.homeScore;
+    if(g.homeScore>g.awayScore){h.W++;aw.L++;}else if(g.awayScore>g.homeScore){aw.W++;h.L++;}else{h.T++;aw.T++;}
+  });
+  var st=teams.map(function(t){var r=rec[t.id],gp=r.W+r.L+r.T;return {Conference:getConfName(t.conf),Team:t.name,Class:t.cls,W:r.W,L:r.L,T:r.T,'Win %':gp?Math.round((r.W+r.T/2)/gp*1000)/1000:0,GF:r.GF,GA:r.GA,'Diff':r.GF-r.GA};})
+    .sort(function(a,b){return String(a.Conference).localeCompare(String(b.Conference))||b['Win %']-a['Win %']||b.Diff-a.Diff;});
+  var tl=teams.map(function(t){return {Team:t.name,Class:t.cls,Conference:getConfName(t.conf)};});
+  var file='Nassau-Girls-Lacrosse-'+label;
+  if(window.XLSX){
+    var wb=XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(rows.length?rows:[{Note:'No played games'}]),'Game Results');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(st),'Standings');
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(tl),'Teams');
+    XLSX.writeFile(wb,file+'.xlsx');
+  }else{
+    var esc=function(v){v=String(v==null?'':v);return /[",\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;};
+    var head=Object.keys(rows[0]||{Conference:1,Home:1,'Home Score':1,Away:1,'Away Score':1,Winner:1});
+    var csv=[head.join(',')].concat(rows.map(function(r){return head.map(function(k){return esc(r[k]);}).join(',');})).join('\n');
+    var a2=document.createElement('a');a2.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a2.download=file+'.csv';document.body.appendChild(a2);a2.click();a2.remove();
+  }
+  showToast('\u2713 Downloaded '+played.length+' games');
+}
 function downloadBackup(){
   const data={exportedAt:new Date().toISOString(),state:JSON.parse(JSON.stringify(state)),teams:TEAMS.filter(t=>!t._ph)};
   const blob=new Blob([JSON.stringify(data)],{type:'application/json'});
@@ -2116,6 +2236,7 @@ function recoverLocalSeason(){
   renderArcListAdmin();
 }
 function renderArcListAdmin(){
+  try{psFillTeams();}catch(e){}
   const el=document.getElementById('arc-list-admin');if(!el)return;
   const arcs=state.archives||[];
   if(!arcs.length){el.innerHTML='<p class="no-res">No archives yet.</p>';return;}
@@ -2125,6 +2246,7 @@ function renderArcListAdmin(){
       <div class="am">${a.gamesPlayed} games played · Archived ${new Date(a.archivedAt).toLocaleDateString()}</div>
       <div style="display:flex;gap:7px;flex-shrink:0">
         <button class="btn btn-bl btn-sm" onclick="viewArchive(${i})">📋 View</button>
+        <button class="btn btn-ol btn-sm" onclick="exportSeasonExcel(${i})" title="Download this season as an Excel file">⬇️ Excel</button>
         <button class="btn btn-ok btn-sm" onclick="restoreArchive(${i})" title="Restore this season as the active live season">🔄 Restore</button>
         <button class="btn btn-d btn-sm" onclick="deleteArchive(${i})" title="Permanently delete this archive">🗑</button>
       </div>
@@ -2237,6 +2359,7 @@ function openArcList(){
         <div class="ay">${a.year}</div>
         <div class="am">${a.gamesPlayed} games · Archived ${new Date(a.archivedAt).toLocaleDateString()}<br>${(a.teams||[]).length} teams, ${[...new Set((a.teams||[]).map(t=>t.conf))].length} conferences</div>
         <button class="btn btn-bl btn-sm" onclick="viewArchive(${state.archives.indexOf(a)})">📋 View</button>
+        <button class="btn btn-ol btn-sm" onclick="exportSeasonExcel(${state.archives.indexOf(a)})">⬇️ Excel</button>
       </div>`).join('');
   }
   document.getElementById('arc-ov').classList.remove('hidden');
