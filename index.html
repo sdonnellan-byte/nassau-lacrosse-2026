@@ -2093,7 +2093,7 @@ function renderConfMgr(){
     const col=cColor(conf);
     return `<div style="background:var(--card2);border:1px solid var(--border);border-radius:9px;overflow:hidden;margin-bottom:10px">
       <div style="padding:8px 13px;border-bottom:2px solid ${col};font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:13px;text-transform:uppercase;display:flex;align-items:center;gap:7px">
-        <span class="cb ${cClass(conf)}">Conf ${conf}</span> ${getConfName(conf)} — ${ct.filter(t=>!t._ph).length} teams
+        <span class="cb ${cClass(conf)}">Conf ${confLabel(conf)}</span> ${getConfName(conf)} — ${ct.filter(t=>!t._ph).length} teams
       </div>
       <div style="padding:7px">
         ${ct.map(t=>{const sd=seeded.indexOf(t)+1;return `<div class="trow">
@@ -2578,7 +2578,7 @@ function buildArcStandings(a){
     });
     var col=cColor(conf);
     html+="<div style=\"background:var(--card2);border:1px solid var(--border);border-radius:9px;overflow:hidden\">";
-    html+="<div style=\"padding:8px 12px;border-bottom:2px solid "+col+";font-weight:800;font-size:13px;text-transform:uppercase\">Conf "+conf+"</div>";
+    html+="<div style=\"padding:8px 12px;border-bottom:2px solid "+col+";font-weight:800;font-size:13px;text-transform:uppercase\">Conf "+confLabel(conf)+"</div>";
     html+="<table class=\"stbl\"><thead><tr><th>Team</th><th>W</th><th>L</th><th>%</th></tr></thead><tbody>";
     sorted.forEach(function(tid,i){
       var r=rec[tid],t=aT[tid];if(!r||!t)return;
@@ -2813,7 +2813,7 @@ function renderConfStandings(){
     const div=document.createElement('div');div.className='cblk';
     div.innerHTML=`
       <div class="chdr" style="background:${col}18;border-bottom:2px solid ${col}">
-        <span class="cb ${cc}">Conf ${conf}</span>
+        <span class="cb ${cc}">Conf ${confLabel(conf)}</span>
         ${getConfName(conf)}
         <span style="margin-left:auto;font-size:9px;color:var(--gray)">${ruleLabel}</span>
         ${isAdmin&&hasOverride?`<button onclick="clearStandingsOverride('${key}')" style="font-size:10px;background:rgba(239,68,68,.15);border:1px solid rgba(239,68,68,.4);color:#f87171;border-radius:4px;padding:1px 6px;cursor:pointer;margin-left:6px" title="Clear manual override">↺ Auto</button>`:''}
@@ -2956,6 +2956,11 @@ function filterSched(f,el){
 function getConfName(conf){
   // Returns custom name if set, otherwise default "Conference N"
   return (state.confNames&&state.confNames[conf])||'Conference '+conf;
+}
+function confLabel(conf){
+  var n=(state.confNames&&state.confNames[conf])||'';
+  n=String(n).replace(/^\s*conference\s*/i,'').trim();
+  return n||String(conf);
 }
 function getConfShort(conf){
   // Returns short label — custom name if set, else "CN"
@@ -3226,7 +3231,7 @@ function renderSchedule(){
     return`<div class="grow ${g.played?'played':''} ${isMatch?'team-match':''}" ${isMatch?'style="outline:1px solid var(--gold);outline-offset:-1px;border-radius:8px"':''}>
       <div class="dot ${g.played?'on':''}"></div>
       ${g.date?`<div style="font-size:11px;font-weight:700;color:var(--gold);min-width:84px">${fmtGameDate(g.date)}</div>`:''}
-      <div><span class="cb ${cClass(g.conf)}">C${g.conf}</span></div>
+      <div><span class="cb ${cClass(g.conf)}">C${confLabel(g.conf)}</span></div>
       <div class="gt">${ht.name} <span style="color:var(--gray)">vs</span> ${at.name}
         <span class="cb cl${ht.cls}" style="margin-left:4px">${ht.cls}</span>
       </div>
@@ -3363,7 +3368,7 @@ function renderAdminPanel(){
     const ht=TM[g.home]||{name:g.home},at=TM[g.away]||{name:g.away};
     const win=g.homeScore>g.awayScore?ht.name:g.awayScore>g.homeScore?at.name:'Tie';
     return`<div class="ri">
-      <div style="flex:1"><span class="cb ${cClass(g.conf)}">C${g.conf}</span>
+      <div style="flex:1"><span class="cb ${cClass(g.conf)}">C${confLabel(g.conf)}</span>
         <strong style="margin-left:4px">${ht.name}</strong> <span style="color:var(--gray)">vs</span> <strong>${at.name}</strong>
         <div style="font-size:10px;color:var(--gray);margin-top:2px">${win==='Tie'?'🤝 Tie':'🏆 '+win}</div>
       </div>
@@ -3393,7 +3398,7 @@ function renderResults(){
     const at=TM[g.away]||{name:g.away,cls:'?',conf:g.conf};
     const hw=g.homeScore>g.awayScore,aw=g.awayScore>g.homeScore,tie=g.homeScore===g.awayScore;
     return`<div style="display:flex;align-items:center;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px 15px;margin-bottom:8px;gap:12px;flex-wrap:wrap">
-      <span class="cb ${cClass(g.conf)}" style="flex-shrink:0">C${g.conf}</span>
+      <span class="cb ${cClass(g.conf)}" style="flex-shrink:0">C${confLabel(g.conf)}</span>
       <div style="flex:1;min-width:160px;display:flex;align-items:center;gap:8px;justify-content:flex-end">
         <span style="font-weight:${hw?'700':'400'};font-size:13px;opacity:${hw?'1':'0.65'};text-align:right;cursor:pointer" class="team-link" onclick="openTeamProfile('${g.home}')">${ht.name}</span>
         <span class="cb cl${ht.cls}">${ht.cls}</span>
