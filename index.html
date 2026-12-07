@@ -272,7 +272,7 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
 <div class="overlay hidden" id="edit-ov">
   <div class="modal">
     <button class="mcl" onclick="closeEdit()">✕</button>
-    <h2>✏️ Edit Score</h2>
+    <h2>✏️ Edit Game</h2>
     <div id="edit-info" style="font-size:12px;color:var(--gray);margin-bottom:11px"></div>
     <div class="fr">
       <div class="fg"><label id="edit-hl">Home</label><input type="number" id="edit-hs" min="0" value="0"></div>
@@ -282,6 +282,14 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
     <div style="display:flex;gap:7px;margin-top:9px">
       <button class="btn btn-p" onclick="saveEdit()" style="flex:2">Save</button>
       <button class="btn btn-d btn-sm" onclick="deleteResult()" style="flex:1">Remove</button>
+    </div>
+    <div id="edit-sched-tools" style="display:none;margin-top:14px;padding-top:12px;border-top:1px solid var(--border)">
+      <div style="font-size:11px;color:var(--gray);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;font-weight:700">Reschedule</div>
+      <div class="fg" style="margin:0 0 8px"><label>Game date</label><input type="date" id="edit-date"></div>
+      <div style="display:flex;gap:7px;flex-wrap:wrap">
+        <button class="btn btn-ol btn-sm" onclick="saveGameDate()">📅 Save Date Only</button>
+        <button class="btn btn-ol btn-sm" onclick="swapHomeAway()">🔁 Swap Home / Away</button>
+      </div>
     </div>
   </div>
 </div>
@@ -615,6 +623,11 @@ textarea:focus{outline:none;border-color:var(--blue-lt)}
         <div id="crossover-editor" style="display:flex;flex-direction:column;gap:8px"></div>
         <button class="btn btn-ol btn-sm" onclick="addCrossoverRule()" style="margin-top:8px">+ Add Crossover Rule</button>
       </div>
+      <div style="margin-top:14px;padding:10px;border:1px solid var(--gold);border-radius:9px;background:var(--card2)">
+        <div style="font-weight:700;margin-bottom:4px">Official 2027 schedule (with dates)</div>
+        <div style="font-size:12px;color:var(--gray);margin-bottom:8px" id="sched-mode-note">Loads all 327 games from the Section VIII 2027 schedule PDF, with dates and home/away. Scores already entered are kept.</div>
+        <button class="btn btn-w btn-sm" onclick="loadSchedule2027()">📅 Load official 2027 schedule</button>
+      </div>
       <button class="btn btn-p" onclick="applySchedFormat()" style="margin-top:14px">🔄 Rebuild Schedule with These Settings</button>
     </div>
 
@@ -841,7 +854,7 @@ function migrateGameIds(games){
   return (games||[]).map(g=>{
     let home=ID_MIGRATION[g.home]||g.home;
     let away=ID_MIGRATION[g.away]||g.away;
-    let id=`${home}__${away}`;
+    let id=(g.id&&String(g.id).indexOf(home+'__'+away)===0)?g.id:`${home}__${away}`;
     return{...g,id,home,away};
   });
 }
@@ -877,6 +890,8 @@ function buildTM(){TM={};TEAMS.forEach(t=>TM[t.id]=t);}
 var _schedFormat={};
 var _crossoverRules=[];
 var _preseasonSeeds={};
+var _customSchedule=false;
+var _SCHED2027=[["2027-03-18","FARM","BETH"],["2027-03-18","LB","CP"],["2027-03-18","SYO","OCEAN"],["2027-03-18","WAN","LV"],["2027-03-24","MAN","WAN"],["2027-03-24","SYO","CSH"],["2027-03-24","PEQ","LB"],["2027-03-24","FARM","SS"],["2027-03-30","GC","PORT"],["2027-03-30","MAN","PLAIN"],["2027-03-30","CSH","NS"],["2027-03-30","PEQ","SEA"],["2027-03-30","SS","LYN"],["2027-04-01","WAN","GC"],["2027-04-01","LB","MAN"],["2027-04-01","CSH","FARM"],["2027-04-01","SS","PEQ"],["2027-04-07","GC","SYO"],["2027-04-07","WAN","LB"],["2027-04-07","MAN","SS"],["2027-04-07","PEQ","CSH"],["2027-04-13","LV","FARM"],["2027-04-13","PORT","LB"],["2027-04-13","PLAIN","SYO"],["2027-04-13","NS","WAN"],["2027-04-16","LB","GC"],["2027-04-16","FARM","SYO"],["2027-04-16","SS","WAN"],["2027-04-16","CSH","MAN"],["2027-04-19","GC","FARM"],["2027-04-19","LB","SS"],["2027-04-19","SYO","PEQ"],["2027-04-19","WAN","CSH"],["2027-04-27","SEA","GC"],["2027-04-27","LYN","MAN"],["2027-04-27","BETH","CSH"],["2027-04-27","CP","PEQ"],["2027-04-27","OCEAN","SS"],["2027-04-29","GC","MAN"],["2027-04-29","PEQ","WAN"],["2027-04-29","SYO","SS"],["2027-04-29","FARM","LB"],["2027-05-03","GC","PEQ"],["2027-05-03","SS","CSH"],["2027-05-03","FARM","MAN"],["2027-05-03","SYO","WAN"],["2027-05-06","CSH","GC"],["2027-05-06","MAN","PEQ"],["2027-05-06","WAN","FARM"],["2027-05-06","LB","SYO"],["2027-05-11","SS","GC"],["2027-05-11","PEQ","FARM"],["2027-05-11","CSH","LB"],["2027-05-11","MAN","SYO"],["2027-05-14","SS","PLAIN"],["2027-05-14","FARM","NS"],["2027-05-14","LB","SEA"],["2027-05-14","SYO","LYN"],["2027-05-14","WAN","BETH"],["2027-05-15","GC","CP"],["2027-05-15","MAN","OCEAN"],["2027-05-15","CSH","LV"],["2027-05-15","PEQ","PORT"],["2027-03-25","PLAIN","LV"],["2027-03-25","OCEAN","NS"],["2027-03-25","SEA","CP"],["2027-03-25","BETH","LYN"],["2027-04-01","LV","PORT"],["2027-04-01","CP","PLAIN"],["2027-04-01","NS","BETH"],["2027-04-01","LYN","SEA"],["2027-04-05","PORT","OCEAN"],["2027-04-05","LV","CP"],["2027-04-05","PLAIN","LYN"],["2027-04-05","SEA","NS"],["2027-04-17","CP","PORT"],["2027-04-17","BETH","OCEAN"],["2027-04-17","LYN","LV"],["2027-04-17","NS","PLAIN"],["2027-04-23","PORT","BETH"],["2027-04-23","CP","LYN"],["2027-04-23","OCEAN","SEA"],["2027-04-23","LV","NS"],["2027-04-30","LYN","PORT"],["2027-04-30","SEA","BETH"],["2027-04-30","NS","CP"],["2027-04-30","PLAIN","OCEAN"],["2027-05-03","PORT","SEA"],["2027-05-03","LYN","NS"],["2027-05-03","BETH","PLAIN"],["2027-05-03","OCEAN","LV"],["2027-05-06","NS","PORT"],["2027-05-06","PLAIN","SEA"],["2027-05-06","LV","BETH"],["2027-05-06","CP","OCEAN"],["2027-05-12","PORT","PLAIN"],["2027-05-12","SEA","LV"],["2027-05-12","OCEAN","LYN"],["2027-05-12","BETH","CP"],["2027-03-16","POB","IT"],["2027-03-16","EM","WHE"],["2027-03-16","MIN","BALD"],["2027-03-16","JER","HEW"],["2027-03-16","GCOVE","CLAR"],["2027-03-16","WH","MER"],["2027-03-23","CAL","MAC"],["2027-03-23","FA","DIV"],["2027-03-23","ROS","OB"],["2027-03-23","HICK","MEP"],["2027-03-23","BELL","NHP"],["2027-03-23","CAREY","FP"],["2027-03-29","MIN","CAL"],["2027-03-29","EM","JER"],["2027-03-29","BELL","FA"],["2027-03-29","HICK","ROS"],["2027-03-29","POB","GCOVE"],["2027-03-29","CAREY","WH"],["2027-04-02","WH","POB"],["2027-04-02","FA","CAREY"],["2027-04-02","JER","MIN"],["2027-04-02","CAL","HICK"],["2027-04-02","ROS","BELL"],["2027-04-02","GCOVE","EM"],["2027-04-06","MAC","POB"],["2027-04-06","DIV","EM"],["2027-04-06","OB","MIN"],["2027-04-06","MEP","JER"],["2027-04-06","NHP","GCOVE"],["2027-04-06","FP","WH"],["2027-04-09","IT","CAL"],["2027-04-09","WHE","FA"],["2027-04-09","BALD","ROS"],["2027-04-09","HEW","HICK"],["2027-04-09","CLAR","BELL"],["2027-04-09","MER","CAREY"],["2027-04-14","POB","HICK"],["2027-04-14","EM","ROS"],["2027-04-14","GCOVE","CAL"],["2027-04-14","JER","WH"],["2027-04-14","MIN","FA"],["2027-04-14","CAREY","BELL"],["2027-04-17","ROS","MIN"],["2027-04-17","CAL","CAREY"],["2027-04-17","BELL","POB"],["2027-04-17","HICK","EM"],["2027-04-17","WH","GCOVE"],["2027-04-17","FA","JER"],["2027-04-20","CAL","EM"],["2027-04-20","POB","MIN"],["2027-04-20","CAREY","JER"],["2027-04-20","ROS","FA"],["2027-04-20","HICK","WH"],["2027-04-20","BELL","GCOVE"],["2027-04-26","FA","HICK"],["2027-04-26","WH","BELL"],["2027-04-26","JER","POB"],["2027-04-26","GCOVE","CAREY"],["2027-04-26","MIN","EM"],["2027-04-26","ROS","CAL"],["2027-04-28","EM","WH"],["2027-04-28","BELL","HICK"],["2027-04-28","CAREY","ROS"],["2027-04-28","POB","FA"],["2027-04-28","CAL","JER"],["2027-04-28","MIN","GCOVE"],["2027-05-04","GCOVE","JER"],["2027-05-04","WH","MIN"],["2027-05-04","FA","EM"],["2027-05-04","BELL","CAL"],["2027-05-04","HICK","CAREY"],["2027-05-04","ROS","POB"],["2027-05-07","EM","BELL"],["2027-05-07","GCOVE","FA"],["2027-05-07","CAL","WH"],["2027-05-07","POB","CAREY"],["2027-05-07","JER","ROS"],["2027-05-07","MIN","HICK"],["2027-05-10","ROS","GCOVE"],["2027-05-10","HICK","JER"],["2027-05-10","CAREY","EM"],["2027-05-10","BELL","MIN"],["2027-05-10","POB","CAL"],["2027-05-10","FA","WH"],["2027-05-13","MIN","CAREY"],["2027-05-13","WH","ROS"],["2027-05-13","GCOVE","HICK"],["2027-05-13","JER","BELL"],["2027-05-13","CAL","FA"],["2027-05-13","EM","POB"],["2027-03-31","BALD","MAC"],["2027-03-31","WHE","HEW"],["2027-03-31","NHP","DIV"],["2027-03-31","MEP","OB"],["2027-03-31","IT","CLAR"],["2027-03-31","FP","MER"],["2027-04-03","MER","IT"],["2027-04-03","DIV","FP"],["2027-04-03","HEW","BALD"],["2027-04-03","MAC","MEP"],["2027-04-03","OB","NHP"],["2027-04-03","CLAR","WHE"],["2027-04-12","IT","MEP"],["2027-04-12","WHE","OB"],["2027-04-12","CLAR","MAC"],["2027-04-12","HEW","MER"],["2027-04-12","BALD","DIV"],["2027-04-12","FP","NHP"],["2027-04-15","OB","BALD"],["2027-04-15","MAC","FP"],["2027-04-15","NHP","IT"],["2027-04-15","MEP","WHE"],["2027-04-15","MER","CLAR"],["2027-04-15","DIV","HEW"],["2027-04-20","MAC","WHE"],["2027-04-20","IT","BALD"],["2027-04-20","FP","HEW"],["2027-04-20","OB","DIV"],["2027-04-20","MEP","MER"],["2027-04-20","NHP","CLAR"],["2027-04-26","DIV","MEP"],["2027-04-26","MER","NHP"],["2027-04-26","HEW","IT"],["2027-04-26","CLAR","FP"],["2027-04-26","BALD","WHE"],["2027-04-26","OB","MAC"],["2027-04-29","WHE","MER"],["2027-04-29","NHP","MEP"],["2027-04-29","FP","OB"],["2027-04-29","IT","DIV"],["2027-04-29","MAC","HEW"],["2027-04-29","BALD","CLAR"],["2027-05-05","CLAR","HEW"],["2027-05-05","MER","BALD"],["2027-05-05","DIV","WHE"],["2027-05-05","NHP","MAC"],["2027-05-05","MEP","FP"],["2027-05-05","OB","IT"],["2027-05-08","WHE","NHP"],["2027-05-08","CLAR","DIV"],["2027-05-08","MAC","MER"],["2027-05-08","IT","FP"],["2027-05-08","HEW","OB"],["2027-05-08","BALD","MEP"],["2027-05-11","OB","CLAR"],["2027-05-11","MEP","HEW"],["2027-05-11","FP","WHE"],["2027-05-11","NHP","BALD"],["2027-05-11","IT","MAC"],["2027-05-11","DIV","MER"],["2027-05-14","BALD","FP"],["2027-05-14","MER","OB"],["2027-05-14","CLAR","MEP"],["2027-05-14","HEW","NHP"],["2027-05-14","MAC","DIV"],["2027-05-14","WHE","IT"],["2027-03-22","HERR","HEMP"],["2027-03-22","ROOS","VSC"],["2027-03-22","GN_NORTH","SEW"],["2027-03-22","ELM","FREE"],["2027-03-24","HEMP","GN_SOUTH"],["2027-03-24","SEW","HERR"],["2027-03-24","VSC","ELM"],["2027-03-24","FREE","GN_NORTH"],["2027-03-29","GN_SOUTH","ROOS"],["2027-03-29","HEMP","SEW"],["2027-03-29","HERR","FREE"],["2027-03-29","GN_NORTH","VSC"],["2027-04-02","SEW","GN_SOUTH"],["2027-04-02","ELM","ROOS"],["2027-04-02","FREE","HEMP"],["2027-04-02","VSC","HERR"],["2027-04-05","GN_SOUTH","ELM"],["2027-04-05","SEW","FREE"],["2027-04-05","ROOS","GN_NORTH"],["2027-04-05","HEMP","VSC"],["2027-04-08","FREE","GN_SOUTH"],["2027-04-08","GN_NORTH","ELM"],["2027-04-08","VSC","SEW"],["2027-04-08","HERR","ROOS"],["2027-04-10","GN_SOUTH","GN_NORTH"],["2027-04-10","FREE","VSC"],["2027-04-10","ELM","HERR"],["2027-04-10","ROOS","HEMP"],["2027-04-14","VSC","GN_SOUTH"],["2027-04-14","HERR","GN_NORTH"],["2027-04-14","HEMP","ELM"],["2027-04-14","SEW","ROOS"],["2027-04-16","GN_SOUTH","HERR"],["2027-04-16","GN_NORTH","HEMP"],["2027-04-16","ROOS","FREE"],["2027-04-16","ELM","SEW"],["2027-04-19","HEMP","HERR"],["2027-04-19","VSC","ROOS"],["2027-04-19","SEW","GN_NORTH"],["2027-04-19","FREE","ELM"],["2027-04-24","GN_SOUTH","HEMP"],["2027-04-24","HERR","SEW"],["2027-04-24","ELM","VSC"],["2027-04-24","GN_NORTH","FREE"],["2027-04-28","ROOS","GN_SOUTH"],["2027-04-28","SEW","HEMP"],["2027-04-28","FREE","HERR"],["2027-04-28","VSC","GN_NORTH"],["2027-04-30","GN_SOUTH","SEW"],["2027-04-30","ROOS","ELM"],["2027-04-30","HEMP","FREE"],["2027-04-30","HERR","VSC"],["2027-05-04","ELM","GN_SOUTH"],["2027-05-04","FREE","SEW"],["2027-05-04","GN_NORTH","ROOS"],["2027-05-04","VSC","HEMP"],["2027-05-07","GN_SOUTH","FREE"],["2027-05-07","ELM","GN_NORTH"],["2027-05-07","SEW","VSC"],["2027-05-07","ROOS","HERR"],["2027-05-10","GN_NORTH","GN_SOUTH"],["2027-05-10","VSC","FREE"],["2027-05-10","HERR","ELM"],["2027-05-10","HEMP","ROOS"],["2027-05-12","GN_SOUTH","VSC"],["2027-05-12","GN_NORTH","HERR"],["2027-05-12","ELM","HEMP"],["2027-05-12","ROOS","SEW"],["2027-05-15","HERR","GN_SOUTH"],["2027-05-15","HEMP","GN_NORTH"],["2027-05-15","FREE","ROOS"],["2027-05-15","SEW","ELM"]];
 function seededConfTeams(t,conf){
   const ct=t.filter(x=>x.conf===conf&&!x._ph);
   const order=(_preseasonSeeds&&_preseasonSeeds[conf])||[];
@@ -949,6 +964,9 @@ function makeSchedule(teams,schedFormatOverride,crossoverOverride){
 }
 
 function mergeGames(fresh,saved){
+  if(_customSchedule&&(saved||[]).length){
+    return saved.filter(g=>TM[g.home]&&TM[g.away]).map(g=>Object.assign({},g,{conf:TM[g.home].conf}));
+  }
   const m={};(saved||[]).forEach(g=>{if(g.played)m[g.id]=g;});
   const used=new Set();
   const byId={};fresh.forEach(g=>{byId[g.id]=g;});
@@ -987,9 +1005,9 @@ function loadState(){
       const parsed=JSON.parse(s);
       TEAMS=buildTeamList(parsed.teams,parsed.confList);
       buildTM();
-      _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};
+      _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};_customSchedule=!!parsed.customSchedule;
       const migratedGames=migrateGameIds(parsed.games||[]);
-      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,extraPlayoffs:parsed.extraPlayoffs,standingsOverrides:parsed.standingsOverrides};
+      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,extraPlayoffs:parsed.extraPlayoffs,customSchedule:!!parsed.customSchedule,standingsOverrides:parsed.standingsOverrides};
     }
   }catch(e){console.warn('v7 load:',e);}
 
@@ -1052,6 +1070,7 @@ function saveState(){
       preseasonSeeds:state.preseasonSeeds||{},
       confList:[...new Set(TEAMS.map(t=>t.conf))].sort((a,b)=>a-b),
       extraPlayoffs:state.extraPlayoffs||[],
+      customSchedule:!!state.customSchedule,
       standingsOverrides:state.standingsOverrides||{},
       brackets:state.brackets||{},
       messages:state.messages||[],
@@ -1784,6 +1803,53 @@ function updateSubmitModeVisibility(){
 }
 
 // ── REGULAR SEASON SUBMIT ─────────────────────────────────────────────────
+function fmtGameDate(iso){
+  if(!iso)return '';
+  var p=String(iso).split('-');if(p.length!==3)return String(iso);
+  var d=new Date(parseInt(p[0]),parseInt(p[1])-1,parseInt(p[2]));
+  return ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()]+', '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]+' '+d.getDate();
+}
+function loadSchedule2027(){
+  var msg='Replace the current schedule with the official 2027 Section VIII schedule ('+_SCHED2027.length+' games with dates)?\n\nScores already entered are kept when the same matchup is on the new schedule. You can change dates and Home/Away on each game afterward.';
+  if(!confirm(msg))return;
+  var old=state.games.filter(function(g){return g.played;});
+  var oldBy={};old.forEach(function(g){oldBy[g.home+'__'+g.away]=g;});
+  var claimed={},out=[],skipped=0;
+  _SCHED2027.forEach(function(r){
+    var h=r[1],a=r[2];
+    if(!TM[h]||!TM[a]){skipped++;return;}
+    var g={id:h+'__'+a,home:h,away:a,conf:TM[h].conf,date:r[0],homeScore:null,awayScore:null,played:false};
+    var o=oldBy[g.id];
+    if(o){g.played=true;g.homeScore=o.homeScore;g.awayScore=o.awayScore;claimed[g.id]=1;}
+    out.push(g);
+  });
+  out.forEach(function(g){
+    if(g.played)return;
+    var rk=g.away+'__'+g.home,rv=oldBy[rk];
+    if(rv&&!claimed[rk]){g.played=true;g.homeScore=rv.awayScore;g.awayScore=rv.homeScore;claimed[rk]=1;}
+  });
+  var kept=0;
+  old.forEach(function(g){var k=g.home+'__'+g.away;if(!claimed[k]&&TM[g.home]&&TM[g.away]){out.push(Object.assign({},g,{date:g.date||''}));kept++;}});
+  state.games=out;_customSchedule=true;state.customSchedule=true;
+  saveState();renderAll();
+  try{renderSchedFormatEditor();}catch(e){}
+  showToast('\u2713 2027 schedule loaded: '+out.length+' games'+(skipped?' ('+skipped+' skipped - team not found)':'')+(kept?' ('+kept+' played games not on the schedule kept without dates)':''));
+}
+function saveGameDate(){
+  if(!editGameId)return;var g=state.games.find(function(x){return x.id===editGameId;});if(!g)return;
+  g.date=document.getElementById('edit-date').value||'';
+  saveState();renderAll();closeEdit();showToast('\u2713 Date updated');
+}
+function swapHomeAway(){
+  if(!editGameId)return;var g=state.games.find(function(x){return x.id===editGameId;});if(!g)return;
+  var nh=g.away,na=g.home,base=nh+'__'+na,id=base,n=2;
+  while(state.games.some(function(x){return x!==g&&x.id===id;}))id=base+'~'+(n++);
+  var hs=g.homeScore,as=g.awayScore;
+  g.home=nh;g.away=na;g.id=id;g.homeScore=as;g.awayScore=hs;
+  if(TM[g.home])g.conf=TM[g.home].conf;
+  saveState();renderAll();
+  openEdit(id);showToast('\u2713 Home/Away swapped');
+}
 function openEdit(gid){
   if(!isAdmin)return;editGameId=gid;
   const g=state.games.find(x=>x.id===gid);if(!g)return;
@@ -1791,6 +1857,7 @@ function openEdit(gid){
   document.getElementById('edit-info').textContent=`${ht.name} vs ${at.name} — Conference ${g.conf}`;
   document.getElementById('edit-hl').textContent=ht.name;document.getElementById('edit-al').textContent=at.name;
   document.getElementById('edit-hs').value=g.homeScore??0;document.getElementById('edit-as').value=g.awayScore??0;
+  var _st=document.getElementById('edit-sched-tools');if(_st){_st.style.display=_customSchedule?'':'none';document.getElementById('edit-date').value=g.date||'';}
   document.getElementById('edit-ov').classList.remove('hidden');
 }
 function closeEdit(){document.getElementById('edit-ov').classList.add('hidden');editGameId=null;}
@@ -1919,6 +1986,7 @@ function rebuildSchedule(){
   _schedFormat=state.schedFormat||{};
   _crossoverRules=state.crossoverRules||[];
   _preseasonSeeds=state.preseasonSeeds||{};
+  if(_customSchedule){state.games=mergeGames([],state.games);return;}
   const old={};state.games.forEach(g=>{if(g.played)old[g.id]=g;});
   state.games=mergeGames(makeSchedule(),Object.values(old));
 }
@@ -2083,7 +2151,7 @@ function archiveSeason(){
   state.messages=[];
   state.playinDate='';state.playinVenue='';
   state.standingsOverrides={};
-  TEAMS=TEAMS.filter(t=>!t._ph);buildTM();state.games=makeSchedule();
+  TEAMS=TEAMS.filter(t=>!t._ph);buildTM();_customSchedule=false;state.customSchedule=false;state.games=makeSchedule();
   // Clear localStorage FIRST so stale data can't be read on refresh
   try{localStorage.removeItem(SK);}catch(e){}
   // Write new season to Firebase synchronously, then save locally
@@ -2102,6 +2170,7 @@ function archiveSeason(){
       crossoverRules:state.crossoverRules||[],
       preseasonSeeds:state.preseasonSeeds||{},
       extraPlayoffs:[],
+      customSchedule:false,
       standingsOverrides:{},
       brackets:state.brackets,
       messages:[],
@@ -2270,7 +2339,7 @@ function exportSeasonExcel(which){
   var rows=played.map(function(g){
     var hc=tm[g.home]?tm[g.home].conf:g.conf;
     var w=g.homeScore>g.awayScore?nm(g.home):g.awayScore>g.homeScore?nm(g.away):'Tie';
-    return {Conference:getConfName(hc),Home:nm(g.home),'Home Score':g.homeScore,Away:nm(g.away),'Away Score':g.awayScore,Winner:w};
+    return {Date:g.date?fmtGameDate(g.date):'',Conference:getConfName(hc),Home:nm(g.home),'Home Score':g.homeScore,Away:nm(g.away),'Away Score':g.awayScore,Winner:w};
   });
   var rec={};
   teams.forEach(function(t){rec[t.id]={W:0,L:0,T:0,GF:0,GA:0};});
@@ -3000,7 +3069,10 @@ function updateCrossoverMatchup(ri,mi,field,val){
 }
 
 function applySchedFormat(){
-  if(!confirm('Rebuild schedule with new format? Unplayed games reset; played results are kept.'))return;
+  if(_customSchedule){
+    if(!confirm('You are using the imported schedule with dates. Rebuilding replaces it with an auto-generated schedule WITHOUT dates (played results are kept). Continue?'))return;
+    _customSchedule=false;state.customSchedule=false;
+  }else if(!confirm('Rebuild schedule with new format? Unplayed games reset; played results are kept.'))return;
   rebuildSchedule();
   saveState();
   renderAll();
@@ -3133,6 +3205,7 @@ function renderSchedule(){
   }
 
   let games=[...state.games];
+  if(games.some(g=>g.date))games.sort((a,b)=>(a.date||'9999').localeCompare(b.date||'9999'));
   // Apply conf/status filter
   if(schedFilter==='pending') games=games.filter(g=>!g.played);
   else if(schedFilter==='played') games=games.filter(g=>g.played);
@@ -3146,12 +3219,13 @@ function renderSchedule(){
     c.innerHTML=`<p class="no-res">${schedTeamFilter?`No games found for ${(TM[schedTeamFilter]||{name:schedTeamFilter}).name}.`:'No games match this filter.'}</p>`;
     return;
   }
-  c.innerHTML=games.map(g=>{
+  c.innerHTML=(games.some(g=>g.date)?'<div style="font-size:11px;color:var(--gray);margin-bottom:6px">Home team is listed first.</div>':'')+games.map(g=>{
     const ht=TM[g.home]||{name:g.home,cls:'?'},at=TM[g.away]||{name:g.away,cls:'?'};
     const sc=g.played?`${g.homeScore}–${g.awayScore}`:'';
     const isMatch=schedTeamFilter&&(g.home===schedTeamFilter||g.away===schedTeamFilter);
     return`<div class="grow ${g.played?'played':''} ${isMatch?'team-match':''}" ${isMatch?'style="outline:1px solid var(--gold);outline-offset:-1px;border-radius:8px"':''}>
       <div class="dot ${g.played?'on':''}"></div>
+      ${g.date?`<div style="font-size:11px;font-weight:700;color:var(--gold);min-width:84px">${fmtGameDate(g.date)}</div>`:''}
       <div><span class="cb ${cClass(g.conf)}">C${g.conf}</span></div>
       <div class="gt">${ht.name} <span style="color:var(--gray)">vs</span> ${at.name}
         <span class="cb cl${ht.cls}" style="margin-left:4px">${ht.cls}</span>
@@ -5101,6 +5175,7 @@ if(isFirebaseConfigured){
         TEAMS = buildTeamList(data.teams||[],data.confList);
         buildTM();
         _schedFormat=data.schedFormat||{};_crossoverRules=data.crossoverRules||[];_preseasonSeeds=data.preseasonSeeds||{};
+        _customSchedule=!!data.customSchedule;state.customSchedule=_customSchedule;
         state.games = mergeGames(makeSchedule(), migrateGameIds(data.games||[]));
         state.pending = data.pending||[];
         const prevYear=state.year||new Date().getFullYear();
