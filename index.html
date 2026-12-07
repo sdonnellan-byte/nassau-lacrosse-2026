@@ -1007,7 +1007,7 @@ function loadState(){
       buildTM();
       _schedFormat=parsed.schedFormat||{};_crossoverRules=parsed.crossoverRules||[];_preseasonSeeds=parsed.preseasonSeeds||{};_customSchedule=!!parsed.customSchedule;
       const migratedGames=migrateGameIds(parsed.games||[]);
-      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,extraPlayoffs:parsed.extraPlayoffs,customSchedule:!!parsed.customSchedule,standingsOverrides:parsed.standingsOverrides};
+      return{teams:TEAMS,games:mergeGames(makeSchedule(),migratedGames),pending:parsed.pending||[],year:parsed.year||new Date().getFullYear(),archives:parsed.archives||[],playoffSpots:parsed.playoffSpots||{...DEFAULT_PLAYOFF_SPOTS},brackets:parsed.brackets||JSON.parse(JSON.stringify(DEFAULT_BRACKET_CONFIG)),messages:parsed.messages||[],playinDate:parsed.playinDate||'',playinVenue:parsed.playinVenue||'',confNames:parsed.confNames,confRules:parsed.confRules,confGroups:parsed.confGroups,schedFormat:parsed.schedFormat,crossoverRules:parsed.crossoverRules,preseasonSeeds:parsed.preseasonSeeds,confList:parsed.confList,extraPlayoffs:parsed.extraPlayoffs,customSchedule:!!parsed.customSchedule,standingsOverrides:parsed.standingsOverrides};
     }
   }catch(e){console.warn('v7 load:',e);}
 
@@ -1064,6 +1064,7 @@ function saveState(){
       year:state.year||new Date().getFullYear(),
       playoffSpots:state.playoffSpots||DEFAULT_PLAYOFF_SPOTS,
       confRules:state.confRules||{1:'allQualify',2:'allQualify',3:'fillSpots',4:'playIn'},
+      confGroups:state.confGroups||{},
       confNames:state.confNames||{},
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
@@ -1106,6 +1107,7 @@ if(!state.pending)state.pending=[];
 if(!state.archives)state.archives=[];
 if(!state.playoffSpots)state.playoffSpots={...DEFAULT_PLAYOFF_SPOTS};
 if(!state.confRules)state.confRules={1:'allQualify',2:'allQualify',3:'fillSpots',4:'playIn'};
+if(!state.confGroups)state.confGroups={4:3};
 if(!state.confNames)state.confNames={};
 if(!state.schedFormat)state.schedFormat={};
 if(!state.crossoverRules)state.crossoverRules=[];
@@ -2015,6 +2017,15 @@ function adjustSpot(cls,delta){
   updatePlayoffSpot(cls,next);
 }
 
+function confLeader(c){var g=state.confGroups||{};var l=g[c]!==undefined?g[c]:g[String(c)];l=parseInt(l);if(!l||l===c)return c;return l;}
+function updateConfGroup(conf,val){
+  if(!state.confGroups)state.confGroups={};
+  var v=parseInt(val);
+  if(!v||v===conf){delete state.confGroups[conf];state.confGroups[conf]=0;}else{state.confGroups[conf]=v;}
+  if(typeof _debouncedConfSave==='function')_debouncedConfSave();
+  renderConfRulesEditor();renderClassStandings();
+  showToast('\u2713 Playoff pool updated');
+}
 function renderConfRulesEditor(){
   const el=document.getElementById('conf-rules-editor');if(!el)return;
   const confs=[...new Set(TEAMS.filter(t=>!t._ph).map(t=>t.conf))].sort();
@@ -2041,6 +2052,11 @@ function renderConfRulesEditor(){
         ${opts.map(o=>`<option value="${o.v}"${cur===o.v?' selected':''}>${o.label} — ${o.desc}</option>`).join('')}
       </select>
       <span style="font-size:11px;font-weight:700;color:${curOpt.color};min-width:80px">${curOpt.label}</span>
+      <select onchange="updateConfGroup(${conf},this.value)" title="Playoff pool"
+        style="font-size:11px;padding:5px 8px;background:var(--card2);border:1px solid var(--border);border-radius:6px;color:var(--text)">
+        <option value="0"${confLeader(conf)===conf?' selected':''}>Own playoff pool</option>
+        ${confs.filter(o=>o<conf).map(o=>`<option value="${o}"${confLeader(conf)===o?' selected':''}>Combine with ${confLabel(o)} for class standings</option>`).join('')}
+      </select>
     </div>`;
   }).join('');
 }
@@ -2165,6 +2181,7 @@ function archiveSeason(){
       archiveBackup:state.archives,
       playoffSpots:state.playoffSpots||DEFAULT_PLAYOFF_SPOTS,
       confRules:state.confRules||{},
+      confGroups:state.confGroups||{},
       confNames:state.confNames||{},
       schedFormat:state.schedFormat||{},
       crossoverRules:state.crossoverRules||[],
@@ -2863,7 +2880,7 @@ function renderClassStandings(){
 
   ['A','B','C','D'].forEach(cls=>{
     const key=`cls_${cls}`;
-    const blocks=confs.map(c=>({conf:c,ids:sortWithOverrides(TEAMS.filter(t=>t.cls===cls&&t.conf===c&&!t._ph).map(t=>t.id),rec,`conf_${c}`)}));
+    const blocks=confs.filter(c=>confLeader(c)===c).map(c=>({conf:c,ids:sortWithOverrides(TEAMS.filter(t=>t.cls===cls&&confLeader(t.conf)===c&&!t._ph).map(t=>t.id),rec,`conf_${c}`)}));
     const spots=PLAYOFF_SPOTS[cls];
     const rules=state.confRules||{};
     const seeded=[];
@@ -2912,7 +2929,7 @@ function renderClassStandings(){
           <td style="font-size:11px;font-weight:600">
             <span class="team-link" onclick="openTeamProfile('${tid}')">${t.name}</span>${isConf4Champ?` <span title="Conference 4 Champion — qualifies for playoffs" style="color:var(--gold);font-size:13px">⭐</span>`:''}
           </td>
-          <td><span class="cb ${cClass(t.conf)}">C${t.conf}</span></td>
+          <td><span class="cb ${cClass(t.conf)}">C${confLabel(t.conf)}</span></td>
           <td class="wc">${r.w}</td><td class="lc">${r.l}</td><td class="pct">${pctStr(r)}</td>${adminBtns}
         </tr>`;
       }).join('')}
@@ -3350,7 +3367,7 @@ function renderAdminPanel(){
     }
     const ht=TM[s.homeId]||{name:s.homeId,conf:0},at=TM[s.awayId]||{name:s.awayId};
     return`<div class="pcard">
-      <div class="pt">${sanitize(ht.name)} vs ${sanitize(at.name)} <span class="cb ${cClass(ht.conf)}">C${ht.conf}</span></div>
+      <div class="pt">${sanitize(ht.name)} vs ${sanitize(at.name)} <span class="cb ${cClass(ht.conf)}">C${confLabel(ht.conf)}</span></div>
       <div class="ps">${sanitize(ht.name)} ${s.homeScore} – ${s.awayScore} ${sanitize(at.name)}</div>
       <div class="pe">📧 ${sanitize(s.email)} · 🕐 ${new Date(s.ts).toLocaleString()}</div>
       ${s.notes?`<div style="font-size:11px;color:var(--gray);margin-top:3px">📝 ${sanitize(s.notes)}</div>`:''}
@@ -3477,7 +3494,7 @@ function getBracketSeeds(cls){
   const rec=computeStandings();
   const confs=[...new Set(TEAMS.map(t=>t.conf))].sort();
   const rules=state.confRules||{1:'allQualify',2:'allQualify',3:'fillSpots',4:'playIn'};
-  const blocks=confs.map(c=>({conf:c,ids:sortTeams(TEAMS.filter(t=>t.cls===cls&&t.conf===c&&!t._ph).map(t=>t.id),rec)}));
+  const blocks=confs.filter(c=>confLeader(c)===c).map(c=>({conf:c,ids:sortTeams(TEAMS.filter(t=>t.cls===cls&&confLeader(t.conf)===c&&!t._ph).map(t=>t.id),rec)}));
   const seeded=[];
   blocks.forEach(({conf,ids})=>{
     const rule=rules[conf]||rules[String(conf)]||'fillSpots';
@@ -3506,7 +3523,7 @@ function getConf4QualifiersForClass(cls){
   try{
     const rec=computeStandings();
     const rules=state.confRules||{1:'allQualify',2:'allQualify',3:'fillSpots',4:'playIn'};
-    const playInConfs=Object.entries(rules).filter(([,v])=>v==='playIn').map(([k])=>parseInt(k)).filter(k=>!isNaN(k));
+    const playInConfs=Object.entries(rules).filter(([,v])=>v==='playIn').map(([k])=>parseInt(k)).filter(k=>!isNaN(k)&&confLeader(k)===k);
     if(!playInConfs.length) return null;
     const playInTeams=TEAMS.filter(t=>playInConfs.includes(t.conf)&&!t._ph);
     if(!playInTeams.length) return null;
@@ -5207,6 +5224,7 @@ if(isFirebaseConfigured){
         }
         if(data.playoffSpots){state.playoffSpots=data.playoffSpots;PLAYOFF_SPOTS=state.playoffSpots;}
         if(data.confRules){state.confRules=data.confRules;}
+        if(data.confGroups){state.confGroups=data.confGroups;}
         if(data.confNames){state.confNames=data.confNames;}
         if(data.schedFormat){state.schedFormat=data.schedFormat;_schedFormat=data.schedFormat;}
         if(data.crossoverRules){state.crossoverRules=data.crossoverRules;_crossoverRules=data.crossoverRules;}
